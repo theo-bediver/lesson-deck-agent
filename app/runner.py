@@ -97,8 +97,12 @@ class Runner:
         return max(0, self.s.run_budget_tokens - getattr(self.llm, "used_tokens", 0))
 
     def _ctx(self, sess: Session, mode: str, item: str = "") -> Ctx:
+        engine = ""
+        if mode == "generate" and self.s.engine and self.s.engine != "fast":
+            from .skills import status
+            engine = self.s.engine if status(self.s.engine)["ready"] else ""
         return Ctx(workspace=self.layout.root, session=sess, memory=self.memory, ui_lang=self.lang,
-                   done_dir=self.layout.done, mode=mode, item=item)
+                   done_dir=self.layout.done, mode=mode, item=item, engine=engine)
 
     def _template_hint(self) -> str:
         t = self.layout.default_template()

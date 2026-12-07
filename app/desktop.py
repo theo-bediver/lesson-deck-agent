@@ -92,6 +92,10 @@ class NativeApi:
         log.info("picked files: %s", saved)
         return saved
 
+    def pick_zip(self) -> str:
+        res = self.window.create_file_dialog(_dialog("open"), allow_multiple=False, file_types=("Zip (*.zip)", "All files (*.*)"))
+        return str(res[0]) if res else ""
+
     def pick_folder(self) -> str:
         res = self.window.create_file_dialog(_dialog("folder"))
         return str(res[0]) if res else ""

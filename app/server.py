@@ -23,7 +23,7 @@ from .memory import Memory, category_labels
 from .session import Session
 from .workspace import CONFIRMED, NEW, TaskStore
 from .runner import finish_item, last_runs, run_task
-from . import schedule
+from . import schedule, skills
 from .tools import Ctx
 
 WEB = Path(getattr(sys, "_MEIPASS", Path(__file__).parent.parent)) / "app" / "web"
@@ -152,7 +152,8 @@ def chat(body: ChatIn):
                 q.put({"type": "error", "text": str(e)})
                 return
             lay = s.layout()
-            ctx = Ctx(workspace=lay.root, session=sess, memory=mem, ui_lang=s.ui_lang(), done_dir=lay.done)
+            ctx = Ctx(workspace=lay.root, session=sess, memory=mem, ui_lang=s.ui_lang(), done_dir=lay.done,
+                      engine=active_engine(s))
             store = TaskStore(lay)
             item = store.by_session(sess.id)
             if item:  # this chat belongs to an inbox lesson: finish it when the deck is rendered
@@ -327,3 +328,44 @@ def item_action(body: ItemIn):
     else:
         raise HTTPException(400)
     return {"ok": True}
+
+
+# ---------------- skills / design engine ----------------
+def active_engine(s: Settings) -> str:
+    """The configured design skill, if it is installed and ready; otherwise the built-in renderer."""
+    if s.engine and s.engine != "fast" and skills.status(s.engine)["ready"]:
+        return s.engine
+    return ""
+
+
+@app.get("/api/skills")
+def skills_state():
+    s = settings()
+    installed = {x["name"]: x for x in skills.list_installed()}
+    known = [{"name": k, **v, **skills.status(k)} for k, v in skills.KNOWN.items()]
+    return {"engine": s.engine, "active": active_engine(s), "known": known, "installed": list(installed.values())}
+
+
+class SkillInstallIn(BaseModel):
+    name: str
+    source: str = ""
+
+
+@app.post("/api/skills/install")
+def skills_install(body: SkillInstallIn):
+    if not re.fullmatch(r"[\w\-]+", body.name):
+        raise HTTPException(400)
+    skills.install(body.name, body.source.strip())
+    return {"ok": True}
+
+
+class EngineIn(BaseModel):
+    engine: str
+
+
+@app.post("/api/engine")
+def set_engine(body: EngineIn):
+    s = settings()
+    s.engine = body.engine if (body.engine == "fast" or skills.status(body.engine)["installed"]) else "fast"
+    s.save()
+    return {"engine": s.engine, "active": active_engine(s)}

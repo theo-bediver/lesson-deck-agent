@@ -102,6 +102,11 @@ input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radi
 .srow .cfg{display:flex;gap:8px;flex-wrap:wrap;align-items:center;grid-column:1/-1}
 .srow .cfg input,.srow .cfg select{width:auto}
 .runs{font-size:13px;color:var(--mute);margin-top:8px}
+.eng{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;font-size:14px}
+.eng label{display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-weight:600}
+.eng input[type=radio]{width:18px;min-height:18px}
+.eng .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.eng pre{background:#f4f7f8;border-radius:8px;padding:6px 8px;font-size:12px;max-height:120px;overflow:auto;white-space:pre-wrap;margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -152,6 +157,8 @@ input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radi
   <div class="note" id="keyNote"></div>
   <label for="wsp" data-i="workspace"></label><div style="display:flex;gap:8px"><input id="wsp"><button type="button" class="btn" id="pickWs" hidden data-i="choose"></button></div>
   <div id="testres"></div>
+  <label data-i="engine"></label>
+  <div id="engineBox"></div>
   <div class="dfoot">
     <button type="button" class="btn" id="testBtn" data-i="test"></button>
     <button type="button" class="btn" id="cancelSet" data-i="cancel"></button>
@@ -197,6 +204,7 @@ ex2:'八年级物理《光的折射》',ex2t:'八年级物理《光的折射》�
 ex3:'按我上传的要求做',ex3t:'我上传了课程要求和模板，请按要求做课件。',
 thinking:'思考中…',filesReady:'✅ 已生成文件',open:'打开',reveal:'在文件夹中显示',attach:'附件',lookFiles:'请看我上传的文件。',
 fixing:'这一步没成功，正在自己修正：',remembered:'记住了：',error:'出错了：',remove:'移除',untitled:'新的备课',
+engine:'课件引擎',e_fast:'快速模式（内置）',e_fastD:'稳定、字少、DeepSeek 也能做好，适合日常备课。',e_design:'精美模式（PPT Master）',e_designD:'设计感更强，原生可编辑；需要较强的模型和本机 Python 3.10+，首次使用要安装（约几百 MB）。',e_notInst:'未安装',e_ready:'可以使用',e_noEnv:'已下载，环境未就绪',e_installing:'安装中…',e_error:'安装出错',e_online:'在线安装',e_zip:'从本地 zip 安装',e_url:'或填下载地址（如国内镜像）',e_go:'安装',e_noPy:'这台电脑没有找到 Python 3.10 以上版本。请先到 python.org 下载安装（勾选 Add Python to PATH），然后点“在线安装”重试。',e_credit:'PPT Master 由 Hugo He 开源（MIT 协议）。',
 schedule:'⏰ 定时备课',lessons:'备课任务',openInbox:'打开待备课',noItems:'把每节课的资料放进“待备课”文件夹的一个子文件夹，定时任务会先为它拟大纲。',
 st_new:'新',st_outline_ready:'大纲待确认',st_needs_info:'需要补充信息',st_confirmed:'已确认·今晚生成',st_generating:'处理中',st_done:'已完成',st_failed:'失败',
 a_view:'查看/修改',a_now:'确认并现在生成',a_tonight:'确认·今晚生成',a_answer:'去回答',a_retry:'重试',a_open:'打开',a_dismiss:'移除',confirmMsg:'大纲没问题，请开始生成课件。',
@@ -219,6 +227,7 @@ ex2:'Year 8 Physics: Refraction',ex2t:'Year 8 physics "Refraction of light", a 4
 ex3:'Use my uploaded brief',ex3t:'I uploaded the course requirements and a template. Please build the deck to match.',
 thinking:'Thinking…',filesReady:'✅ Files ready',open:'Open',reveal:'Show in folder',attach:'Attachments',lookFiles:'Please look at the files I uploaded.',
 fixing:'That step failed; fixing it: ',remembered:'Remembered: ',error:'Error: ',remove:'Remove',untitled:'New lesson',
+engine:'Deck engine',e_fast:'Fast (built-in)',e_fastD:'Stable, concise; works well with DeepSeek. Good for everyday lessons.',e_design:'Design (PPT Master)',e_designD:'Richer design, natively editable; needs a strong model and Python 3.10+ on this computer; one-time install (a few hundred MB).',e_notInst:'Not installed',e_ready:'Ready',e_noEnv:'Downloaded, environment not ready',e_installing:'Installing…',e_error:'Install failed',e_online:'Install online',e_zip:'Install from a local zip',e_url:'Or a download URL (e.g. a mirror)',e_go:'Install',e_noPy:'No Python 3.10+ found on this computer. Install it from python.org (tick “Add Python to PATH”), then click Install online again.',e_credit:'PPT Master is open source by Hugo He (MIT licence).',
 schedule:'⏰ Scheduled prep',lessons:'Lessons',openInbox:'Open inbox',noItems:'Put each lesson’s materials in a sub-folder of the Inbox folder; the scheduled task drafts an outline first.',
 st_new:'New',st_outline_ready:'Outline to confirm',st_needs_info:'Needs info',st_confirmed:'Confirmed · builds tonight',st_generating:'Working',st_done:'Done',st_failed:'Failed',
 a_view:'View / edit',a_now:'Confirm & build now',a_tonight:'Confirm · build tonight',a_answer:'Answer',a_retry:'Retry',a_open:'Open',a_dismiss:'Remove',confirmMsg:'The outline looks good. Please build the deck.',
@@ -355,8 +364,32 @@ function openSettings(){
   $('#burl').value=s.base_url;$('#model').value=s.model;$('#key').value='';$('#wsp').value=s.workspace;
   $('#modelHint').textContent=(P[s.provider]||{}).hint||'';
   $('#keyNote').textContent=s.has_key?T('keyCur',{k:s.api_key}):T('keyFirst');
-  $('#testres').textContent='';$('#setDlg').showModal();
+  $('#testres').textContent='';$('#setDlg').showModal();loadSkills();
 }
+// deck engine
+let SK=null,skPoll=null;
+async function loadSkills(){SK=await api('/api/skills');drawEngine();
+  const busy=SK.known.some(k=>k.job&&k.job.state==='running');
+  if(busy&&!skPoll)skPoll=setInterval(loadSkills,2500);if(!busy&&skPoll){clearInterval(skPoll);skPoll=null}}
+function drawEngine(){
+  const pm=SK.known.find(k=>k.name==='ppt-master')||{};const job=pm.job;
+  const st=job&&job.state==='running'?T('e_installing'):job&&job.state==='error'?T('e_error'):pm.ready?T('e_ready'):pm.installed?T('e_noEnv'):T('e_notInst');
+  const noPy=job&&job.log&&job.log.includes('NO_PYTHON');
+  $('#engineBox').innerHTML=`<div class="eng"><label><input type="radio" name="eng" value="fast" ${SK.engine!=='ppt-master'?'checked':''}>${T('e_fast')}</label><div class="note">${T('e_fastD')}</div></div>
+  <div class="eng"><label><input type="radio" name="eng" value="ppt-master" ${SK.engine==='ppt-master'?'checked':''} ${pm.installed?'':'disabled'}>${T('e_design')} <span class="chip">${st}</span></label>
+  <div class="note">${T('e_designD')} ${T('e_credit')}</div>
+  ${pm.ready?'':`<div class="acts"><button type="button" class="mini" data-inst="">${T('e_online')}</button>${DESK?`<button type="button" class="mini" data-zip="1">${T('e_zip')}</button>`:''}</div>
+  <div style="display:flex;gap:6px;margin-top:6px"><input id="skUrl" placeholder="${T('e_url')}"><button type="button" class="mini" data-inst="url">${T('e_go')}</button></div>`}
+  ${noPy?`<div class="note" style="color:#8d2a30">${T('e_noPy')}</div>`:''}
+  ${job&&job.log&&job.log.length?`<pre>${esc(job.log.slice(-8).join('\n'))}</pre>`:''}</div>`;
+}
+$('#engineBox').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  let src='';if(b.dataset.inst==='url')src=$('#skUrl').value.trim();
+  if(b.dataset.zip){src=await window.pywebview.api.pick_zip();if(!src)return}
+  await api('/api/skills/install',{name:'ppt-master',source:src});setTimeout(loadSkills,500);
+};
+$('#engineBox').onchange=async e=>{if(e.target.name==='eng'){SK=Object.assign(SK,await api('/api/engine',{engine:e.target.value}));drawEngine()}};
 $('#prov').onchange=()=>{const p=ST.presets[$('#prov').value];if(p.base_url){$('#burl').value=p.base_url;$('#model').value=p.model}$('#modelHint').textContent=p.hint||''};
 $('#setBtn').onclick=()=>openSettings();
 $('#bannerSet').onclick=()=>openSettings();

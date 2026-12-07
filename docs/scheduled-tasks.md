@@ -38,8 +38,9 @@ trigger (Windows Task Scheduler → LessonDeckAgent.exe --run-task <id>)
        1. read materials (read_document) + task.md + memory
        2. check essentials (subject, grade, topic, duration)
             missing & not in memory → write Review/<item>/questions.md, move on
-       3. outline → (no teacher confirmation in unattended mode; follow memory preferences)
-       4. write slides in batches → validation errors fixed by the model (max 3 rounds)
+       3. outline only → written to Review/<item>/outline.md; the run stops here for this lesson
+          … the teacher confirms in the app: "build now" (in the chat) or "build tonight" (next run) …
+       4. (next run, confirmed lessons) write slides in batches → validation errors fixed by the model
        5. render PPT + flow card (+ interactive pages when requested)
        6. self-check: overflow, minutes vs duration, missing notes, fact-check list
        7. write report.md: storyline, slide list, issues, "facts to verify", tokens/cost
