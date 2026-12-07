@@ -60,6 +60,8 @@ textarea{width:100%;border:0;resize:none;font:inherit;font-size:16px;min-height:
 .crow .hint{flex:1;font-size:12px;color:var(--mute)}
 #send{min-height:40px;padding:0 20px;border-radius:10px;border:0;background:var(--teal);color:#fff;font-weight:600}
 #send:disabled{opacity:.5}
+#keyBanner{max-width:760px;margin:0 auto 8px;display:none;align-items:center;gap:10px;background:#fdf3e6;border:1px solid #f0d3a6;color:#7a4b0c;border-radius:10px;padding:8px 12px;font-size:14px}
+#keyBanner button{margin-left:auto}
 /* 大纲 */
 #outline{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:16px}
 #outline h3{margin:0 0 4px;font-size:16px}
@@ -100,6 +102,7 @@ input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radi
 <main>
   <div id="log" aria-live="polite"></div>
   <div id="composer">
+    <div id="keyBanner">还没有设置模型的 API Key，设置一次以后就不用再管了。<button class="mini" id="bannerSet">去设置</button></div>
     <div class="cbox" id="cbox">
       <div id="att"></div>
       <textarea id="input" placeholder="说说要做什么课件，比如：七年级生物《病毒》，讲分类、结构和增殖，20 分钟。可以把课程要求、教材、模板 PPT 拖进来。"></textarea>
@@ -126,7 +129,7 @@ input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radi
   <label for="model">模型名称</label><input id="model" autocomplete="off">
   <label for="key">API Key</label><input id="key" type="password" autocomplete="off" placeholder="sk-…">
   <div class="note" id="keyNote"></div>
-  <label for="wsp">备课文件夹（上传的资料和生成的课件都在这里）</label><input id="wsp">
+  <label for="wsp">备课文件夹（上传的资料和生成的课件都在这里）</label><div style="display:flex;gap:8px"><input id="wsp"><button type="button" class="btn" id="pickWs" hidden>选择…</button></div>
   <div id="testres"></div>
   <div class="dfoot">
     <button type="button" class="btn" id="testBtn">测试连接</button>
@@ -149,7 +152,7 @@ input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radi
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let ST=null,SID=null,attachments=[],busy=false;
+let ST=null,SID=null,attachments=[],busy=false,autoShown=false,DESK=false;
 const TYPE={title:'封面',section:'章节',bullets:'要点',two_column:'对比',question:'提问',steps:'步骤',quiz:'测验',summary:'小结'};
 
 function md(t){ // 极简 Markdown：段落、列表、加粗
@@ -189,7 +192,8 @@ async function api(url,body,method){
 async function refresh(){
   ST=await api('/api/state');
   $('#sessions').innerHTML=ST.sessions.slice(0,30).map(s=>`<button data-id="${esc(s.id)}" aria-current="${s.id===SID}">${esc(s.title||'新的备课')}<small>${esc(s.updated)}</small></button>`).join('');
-  if(!ST.settings.has_key)openSettings(true);
+  $('#keyBanner').style.display=ST.settings.has_key?'none':'flex';
+  if(!ST.settings.has_key&&!autoShown){autoShown=true;openSettings(true)}
 }
 $('#sessions').onclick=e=>{const b=e.target.closest('button');if(b)loadSession(b.dataset.id)};
 async function loadSession(id){
@@ -218,7 +222,7 @@ async function upload(files){
 }
 function drawAtt(){$('#att').innerHTML=attachments.map((a,i)=>`<span>📄 ${esc(a)}<button data-i="${i}" aria-label="移除">×</button></span>`).join('')}
 $('#att').onclick=e=>{const b=e.target.closest('button');if(b){attachments.splice(+b.dataset.i,1);drawAtt()}};
-$('#attBtn').onclick=()=>$('#file').click();
+$('#attBtn').onclick=async()=>{if(DESK){const names=await window.pywebview.api.pick_files();if(names&&names.length){attachments.push(...names);drawAtt()}}else $('#file').click()};
 $('#file').onchange=e=>{upload(e.target.files);e.target.value=''};
 const cb=$('#cbox');
 ['dragenter','dragover'].forEach(t=>cb.addEventListener(t,e=>{e.preventDefault();cb.classList.add('drag')}));
@@ -268,6 +272,7 @@ function openSettings(first){
 }
 $('#prov').onchange=()=>{const p=ST.presets[$('#prov').value];if(p.base_url){$('#burl').value=p.base_url;$('#model').value=p.model}};
 $('#setBtn').onclick=()=>openSettings();
+$('#bannerSet').onclick=()=>openSettings();
 $('#cancelSet').onclick=()=>$('#setDlg').close();
 async function saveSet(){await api('/api/settings',{provider:$('#prov').value,base_url:$('#burl').value,model:$('#model').value,api_key:$('#key').value,workspace:$('#wsp').value});await refresh()}
 $('#saveSet').onclick=async()=>{await saveSet();$('#setDlg').close()};
@@ -286,6 +291,9 @@ $('#memList').onclick=async e=>{const b=e.target.closest('[data-del]');if(b){awa
 $('#memAdd').onclick=async()=>{const t=$('#memText').value.trim();if(!t)return;await api('/api/memory',{text:t,category:$('#memCat').value});$('#memText').value='';await refresh();drawMem()};
 $('#memClose').onclick=()=>$('#memDlg').close();
 
+function onDesk(){if(DESK||!window.pywebview||!window.pywebview.api)return;DESK=true;document.body.classList.add('desktop');$('#pickWs').hidden=false}
+window.addEventListener('pywebviewready',onDesk);onDesk();
+$('#pickWs').onclick=async()=>{const f=await window.pywebview.api.pick_folder();if(f)$('#wsp').value=f};
 (async()=>{await refresh();if(ST.sessions.length)await loadSession(ST.sessions[0].id);else{emptyState()}})();
 }
 </script>

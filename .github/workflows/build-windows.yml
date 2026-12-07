@@ -18,13 +18,20 @@ jobs:
         run: pip install -r requirements.txt pyinstaller pytest
       - name: Test
         run: python -m pytest -q
-      - name: Build
+      - name: Build desktop app
         run: >
-          pyinstaller --noconfirm --onefile --name LessonDeckAgent
+          pyinstaller --noconfirm --onefile --windowed --name LessonDeckAgent
           --add-data "app/web;app/web"
           --collect-data pptx --collect-data docx
           --collect-submodules uvicorn
+          --collect-all webview --collect-all clr_loader --hidden-import clr
           packaging/launcher.py
+      - name: Smoke test (server + desktop components load)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\LessonDeckAgent.exe -ArgumentList '--smoke' -Wait -PassThru
+          Get-Content smoke.log
+          if ($p.ExitCode -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: LessonDeckAgent-windows
