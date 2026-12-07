@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>备课助手</title>
+<style>
+:root{
+  --bg:#fbf6ee;--paper:#fffdf9;--side:#f4eadb;--ink:#3b2f27;--mute:#8a7563;--line:#eadfcf;--line2:#e2d3bf;
+  --clay:#d96c3f;--clay2:#b9532a;--claySoft:#fbe7dc;--honey:#f2b84b;--honeySoft:#fdf1d8;--sage:#5f8f6d;--sageSoft:#e6f0e8;
+  --berry:#b6464b;--berrySoft:#f9e3e2;--sky:#4f86a6;--skySoft:#e3eef4;
+  --r:16px;--shadow:0 1px 2px #6b4a2a14,0 8px 24px #6b4a2a12;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-columns:256px minmax(0,1fr) 320px;background:var(--bg);color:var(--ink);
+  font:15px/1.65 "Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--honey);outline-offset:2px;border-radius:10px}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#e3d4c0;border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+@media(max-width:1180px){body{grid-template-columns:232px minmax(0,1fr)}#outline{display:none}}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr)}#side{display:none}}
+
+/* ---------- sidebar ---------- */
+#side{background:var(--side);display:flex;flex-direction:column;padding:18px 14px 14px;gap:10px;overflow:auto;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 6px 10px}
+.mark{width:40px;height:40px;border-radius:12px;background:var(--clay);color:#fff;display:grid;place-items:center;font-weight:700;font-size:20px;box-shadow:0 4px 10px #d96c3f40;flex:none}
+.brand b{display:block;font-size:18px;line-height:1.2}.brand small{color:var(--mute);font-size:12px}
+.newbtn{min-height:44px;border-radius:12px;border:0;background:var(--clay);color:#fff;font-weight:700;box-shadow:0 6px 14px #d96c3f38;transition:transform .12s,background .12s}
+.newbtn:hover{background:var(--clay2);transform:translateY(-1px)}
+.label{font-size:12px;color:var(--mute);letter-spacing:.06em;padding:8px 8px 0}
+#sessions{display:grid;gap:2px}
+#sessions button{border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:10px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sessions button:hover{background:#ffffff80}
+#sessions button[aria-current=true]{background:var(--paper);box-shadow:var(--shadow);font-weight:600}
+#sessions small{display:block;color:var(--mute);font-size:11.5px;font-weight:400}
+.side-foot{margin-top:auto;display:grid;gap:6px;padding-top:10px}
+.sbtn{min-height:40px;border-radius:11px;border:0;background:transparent;text-align:left;padding:0 12px;display:flex;align-items:center;gap:10px}
+.sbtn:hover{background:#ffffff90}
+.sbtn i{font-style:normal;width:22px;text-align:center}
+.lang{display:flex;gap:4px;background:#ead9c3;border-radius:12px;padding:4px;margin-top:4px}
+.lang button{flex:1;min-height:32px;border-radius:9px;border:0;background:transparent;color:var(--mute);font-size:13.5px}
+.lang button[aria-pressed=true]{background:var(--paper);color:var(--ink);font-weight:700;box-shadow:0 1px 3px #6b4a2a22}
+.ver{font-size:11px;color:#b3a08b;text-align:center}
+
+/* ---------- chat ---------- */
+main{display:flex;flex-direction:column;height:100vh}
+#log{flex:1;overflow:auto;padding:28px clamp(16px,4vw,56px) 12px}
+.msg{max-width:780px;margin:0 auto 16px;display:flex;gap:10px}
+.msg.user{justify-content:flex-end}
+.av{width:32px;height:32px;border-radius:10px;background:var(--clay);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none;margin-top:2px}
+.bubble{padding:11px 16px;border-radius:16px;overflow-wrap:anywhere}
+.user .bubble{background:var(--clay);color:#fff;border-bottom-right-radius:6px;max-width:82%;box-shadow:0 4px 12px #d96c3f30}
+.assistant .bubble{background:var(--paper);border:1px solid var(--line);border-top-left-radius:6px;flex:1;box-shadow:var(--shadow)}
+.bubble p{margin:0 0 8px}.bubble p:last-child{margin:0}.bubble ul,.bubble ol{margin:4px 0 8px;padding-left:22px}.bubble li{margin:2px 0}
+.bubble b{color:var(--clay2)}
+.act{max-width:780px;margin:-8px auto 10px;padding-left:42px;font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center}
+.act::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--sage);flex:none}
+.act.err::before{background:var(--berry)}.act.rem::before{background:var(--honey)}
+.errbox{max-width:780px;margin:0 auto 16px;background:var(--berrySoft);border:1px solid #efc3c4;color:#8d2a30;padding:11px 16px;border-radius:14px}
+.files{max-width:780px;margin:0 auto 16px;background:var(--sageSoft);border:1px solid #c9dfcf;border-radius:16px;padding:12px 16px;display:grid;gap:8px}
+.files b{color:#3e6e4c}
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#ffffffa8;border-radius:12px;padding:6px 8px 6px 12px}
+.frow span{flex:1;min-width:160px;font-weight:600}
+.mini{min-height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--line2);background:var(--paper);font-size:13.5px}
+.mini:hover{border-color:var(--clay);color:var(--clay2)}
+.busy{max-width:780px;margin:0 auto 14px;padding-left:42px;color:var(--clay2);font-size:14px;display:flex;align-items:center;gap:8px}
+.dots{display:inline-flex;gap:4px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--clay);animation:hop 1.1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes hop{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.empty{max-width:680px;margin:5vh auto 0;text-align:center}
+.empty svg{width:220px;height:auto;margin-bottom:8px}
+.empty h2{font-size:30px;margin:6px 0 8px;letter-spacing:.01em}
+.empty p{color:var(--mute);margin:0 auto;max-width:560px}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:22px;text-align:left}
+.chips button{border:1px solid var(--line);background:var(--paper);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);transition:transform .12s,border-color .12s}
+.chips button:hover{transform:translateY(-2px);border-color:var(--clay)}
+.chips button span{display:block;font-size:22px;margin-bottom:4px}
+.chips button b{display:block;font-size:14.5px}
+.chips button small{color:var(--mute);font-size:12.5px}
+.steps3{display:flex;justify-content:center;gap:8px;margin-top:22px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.steps3 span{background:#f3e8d8;border-radius:999px;padding:4px 12px}
+
+/* ---------- composer ---------- */
+#composer{padding:10px clamp(12px,4vw,56px) 18px}
+.cbox{max-width:780px;margin:0 auto;border:1.5px solid var(--line);border-radius:20px;background:var(--paper);padding:10px 10px 8px;box-shadow:var(--shadow);transition:border-color .15s}
+.cbox:focus-within{border-color:#e9b59b}
+.cbox.drag{border-color:var(--clay);background:var(--claySoft)}
+#att{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}
+#att span{background:var(--honeySoft);color:#8a5a12;border-radius:999px;padding:2px 10px;font-size:13px}
+#att button{border:0;background:none;color:#8a5a12;padding:0 0 0 4px}
+textarea{width:100%;border:0;resize:none;font:inherit;font-size:15.5px;min-height:54px;max-height:200px;outline:none;padding:6px 8px;background:transparent;color:var(--ink)}
+textarea::placeholder{color:#b3a08b}
+.crow{display:flex;gap:8px;align-items:center}
+.crow .hint{flex:1;font-size:12px;color:#b3a08b}
+#send{min-height:40px;padding:0 22px;border-radius:12px;border:0;background:var(--clay);color:#fff;font-weight:700}
+#send:hover{background:var(--clay2)}#send:disabled{opacity:.5}
+#keyBanner{max-width:780px;margin:0 auto 10px;display:none;align-items:center;gap:10px;background:var(--honeySoft);border:1px solid #f0d3a6;color:#7a4b0c;border-radius:14px;padding:10px 14px;font-size:14px}
+#keyBanner button{margin-left:auto}
+
+/* ---------- right panel ---------- */
+#outline{border-left:1px solid var(--line);background:var(--paper);overflow:auto;padding:20px 18px}
+.ph{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.ph h3{margin:0;font-size:16px}
+.ph button{margin-left:auto}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:18px}
+#oTitle{margin:0;font-size:17px}
+#outline .meta{font-size:13px;color:var(--mute);margin:2px 0 10px}
+.story{font-size:13px;background:var(--honeySoft);border-radius:10px;padding:8px 10px;margin-bottom:10px;color:#6e4b13}
+.pg{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:7px 6px;border-radius:10px;font-size:14px}
+.pg+.pg{border-top:1px dashed var(--line)}
+.pg .n{width:24px;height:24px;border-radius:8px;background:var(--claySoft);color:var(--clay2);font-weight:700;font-size:12px;display:grid;place-items:center}
+.tag{font-size:11.5px;border-radius:999px;padding:1px 8px;background:#efe6d9;color:var(--mute);white-space:nowrap}
+.tag.question,.tag.quiz{background:var(--skySoft);color:var(--sky)}.tag.title,.tag.section{background:var(--claySoft);color:var(--clay2)}
+.tag.summary{background:var(--sageSoft);color:var(--sage)}.tag.steps{background:var(--honeySoft);color:#8a5a12}
+.pg.draft{color:var(--mute)}.pg.draft .n{background:#f1ebe3;color:#b3a08b}
+.it{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;font-size:14px}
+.it b{display:block;overflow-wrap:anywhere}
+.chip{display:inline-block;font-size:12px;border-radius:999px;padding:1px 9px;margin:4px 0;background:#efe6d9;color:var(--mute)}
+.chip.outline_ready{background:var(--honeySoft);color:#8a5a12}.chip.needs_info,.chip.failed{background:var(--berrySoft);color:#8d2a30}
+.chip.confirmed,.chip.generating{background:var(--skySoft);color:var(--sky)}.chip.done{background:var(--sageSoft);color:#3e6e4c}
+.it .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.it .acts button{min-height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--line2);background:var(--paper);font-size:13px}
+.it .acts button.p{background:var(--clay);color:#fff;border-color:var(--clay)}
+.note{font-size:13px;color:var(--mute)}
+
+/* ---------- dialogs ---------- */
+dialog{border:0;border-radius:22px;padding:0;width:min(580px,94vw);box-shadow:0 30px 80px #3b2f2740;background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:#3b2f2766;backdrop-filter:blur(2px)}
+.dlg{padding:24px 26px 22px;max-height:88vh;overflow:auto}
+.dlg h2{margin:0 0 10px;font-size:22px}
+label{display:block;font-size:13.5px;color:var(--mute);margin:12px 0 5px;font-weight:600}
+input,select{width:100%;min-height:42px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
+input:focus,select:focus{border-color:#e9b59b;outline:none}
+.dfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.btn{min-height:42px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line2);background:var(--paper)}
+.btn:hover{border-color:var(--clay)}
+.btn.p{background:var(--clay);color:#fff;border-color:var(--clay);font-weight:700}.btn.p:hover{background:var(--clay2)}
+#testres{font-size:14px;margin-top:8px;min-height:1.4em}
+.mem{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;padding:10px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.mem small{display:block;color:var(--mute)}
+.srow{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:12px 14px;margin:10px 0}
+.srow input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--clay)}
+.srow .cfg{display:flex;gap:8px;flex-wrap:wrap;align-items:center;grid-column:1/-1}
+.srow .cfg input,.srow .cfg select{width:auto;min-height:36px}
+.runs{font-size:13px;color:var(--mute);margin-top:8px}
+.eng{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;font-size:14px;background:var(--bg)}
+.eng:has(input:checked){border-color:var(--clay);background:var(--claySoft)}
+.eng label{display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-weight:700}
+.eng input[type=radio]{width:18px;min-height:18px;accent-color:var(--clay)}
+.eng .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.eng pre{background:#fff;border-radius:10px;padding:6px 8px;font-size:12px;max-height:120px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
+.sec{border-top:1px dashed var(--line);margin-top:18px;padding-top:4px}
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><div class="mark">备</div><div><b data-i="app"></b><small data-i="tagline"></small></div></div>
+  <button class="newbtn" id="newBtn" data-i="new"></button>
+  <div class="label" data-i="recent"></div>
+  <div id="sessions"></div>
+  <div class="side-foot">
+    <button class="sbtn" id="schBtn"><i>⏰</i><span data-i="schedule"></span></button>
+    <button class="sbtn" id="memBtn"><i>🧠</i><span data-i="memory"></span></button>
+    <button class="sbtn" id="folderBtn"><i>📁</i><span data-i="folder"></span></button>
+    <button class="sbtn" id="setBtn"><i>⚙️</i><span data-i="settings"></span></button>
+    <div class="lang" role="group" aria-label="Language"><button data-lang="zh">中文</button><button data-lang="en">English</button></div>
+    <div class="ver" id="ver"></div>
+  </div>
+</aside>
+
+<main>
+  <div id="log" aria-live="polite"></div>
+  <div id="composer">
+    <div id="keyBanner"><span data-i="banner"></span><button class="mini" id="bannerSet" data-i="bannerBtn"></button></div>
+    <div class="cbox" id="cbox">
+      <div id="att"></div>
+      <textarea id="input" data-ph="placeholder"></textarea>
+      <div class="crow">
+        <button class="mini" id="attBtn" data-i="upload"></button>
+        <input type="file" id="file" multiple hidden accept=".txt,.md,.docx,.pdf,.pptx,.png,.jpg,.jpeg">
+        <span class="hint" data-i="enterHint"></span>
+        <button id="send" data-i="send"></button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<aside id="outline">
+  <div class="ph"><h3 data-i="lessons"></h3><button class="mini" id="inboxBtn" data-i="openInbox"></button></div>
+  <div id="items"></div>
+  <div class="card">
+    <h3 id="oTitle"></h3>
+    <div class="meta" id="oMeta"></div>
+    <div id="oStory"></div>
+    <div id="pages"></div>
+  </div>
+</aside>
+
+<dialog id="setDlg"><form method="dialog" class="dlg">
+  <h2 data-i="settings2"></h2>
+  <label for="prov" data-i="provider"></label><select id="prov"></select>
+  <label for="burl" data-i="baseUrl"></label><input id="burl" autocomplete="off">
+  <label for="model" data-i="model"></label><input id="model" autocomplete="off">
+  <div class="note" id="modelHint"></div>
+  <label for="key">API Key</label><input id="key" type="password" autocomplete="off" placeholder="sk-…">
+  <div class="note" id="keyNote"></div>
+  <label for="wsp" data-i="workspace"></label><div style="display:flex;gap:8px"><input id="wsp"><button type="button" class="btn" id="pickWs" hidden data-i="choose"></button></div>
+  <div id="testres"></div>
+  <div class="sec"><label data-i="engine"></label><div id="engineBox"></div></div>
+  <div class="dfoot">
+    <button type="button" class="btn" id="testBtn" data-i="test"></button>
+    <button type="button" class="btn" id="cancelSet" data-i="cancel"></button>
+    <button type="button" class="btn p" id="saveSet" data-i="save"></button>
+  </div>
+</form></dialog>
+
+<dialog id="schDlg"><div class="dlg">
+  <h2 data-i="schTitle"></h2>
+  <p class="note" data-i="schIntro"></p>
+  <div id="schList"></div>
+  <label for="budget" data-i="budget"></label><input id="budget" type="number" min="100000" step="100000">
+  <div class="runs" id="runs"></div>
+  <div class="note" id="schNote"></div>
+  <div class="dfoot"><button class="btn" id="schClose" data-i="cancel"></button><button class="btn p" id="schSave" data-i="save"></button></div>
+</div></dialog>
+
+<dialog id="memDlg"><div class="dlg">
+  <h2 data-i="memTitle"></h2>
+  <p class="note" data-i="memIntro"></p>
+  <div id="memList"></div>
+  <label for="memText" data-i="memAddLabel"></label>
+  <input id="memText" data-ph="memPh">
+  <label for="memCat" data-i="memCat"></label><select id="memCat"></select>
+  <div class="dfoot"><button class="btn" id="memAdd" data-i="add"></button><button class="btn p" id="memClose" data-i="done"></button></div>
+</div></dialog>
+
+<script>
+{
+const I18N={
+zh:{app:'备课助手',tagline:'帮老师把课备好',new:'＋ 新的备课',recent:'最近的备课',memory:'我的习惯（记忆）',folder:'打开备课文件夹',settings:'设置',settings2:'设置',
+banner:'还没有设置模型的 API Key，设置一次以后就不用再管了。',bannerBtn:'去设置',
+placeholder:'说说要做什么课件，比如：七年级生物《病毒》，讲分类、结构和增殖，20 分钟。可以把课程要求、教材、模板 PPT 拖进来。',
+upload:'📎 上传文件',enterHint:'Enter 发送 · Shift+Enter 换行',send:'发送',outlineTitle:'课件大纲',outlineEmpty:'开始对话后，大纲会显示在这里。',
+slides:'{n} 页',mins:'约 {n} 分钟',draft:'待写',story:'主线：',
+provider:'模型服务商',baseUrl:'接口地址（Base URL）',model:'模型名称',workspace:'备课文件夹（上传的资料和生成的课件都在这里）',choose:'选择…',
+test:'测试连接',cancel:'取消',save:'保存',testing:'正在测试…',testOk:'✅ 连接成功：',keyCur:'当前：{k}。留空表示不修改。',keyFirst:'第一次使用：请填写 API Key（在服务商网站的“API Keys”页面创建）。只需设置一次。',
+memTitle:'我的习惯',memIntro:'备课助手会记住你说过的习惯和偏好，下次自动用上。不对的可以删掉，也可以自己添加。',memAddLabel:'添加一条',memPh:'例如：我教七年级生物，喜欢简洁的课件，每页不超过 4 条',memCat:'类别',add:'添加',done:'完成',del:'删除',
+memEmpty:'还没有记忆。和助手多聊几次，它会记下你的习惯。',byMe:'我添加的',byAgent:'助手记下的',
+emptyH:'今天要备哪节课？',emptyP:'告诉我学科、年级、课题和时长；有课程要求、教材或自己喜欢的 PPT 模板，直接拖进下面的输入框。',
+s1:'① 先出大纲',s2:'② 你确认',s3:'③ 生成 PPT + 讲课流程卡',
+ex1:'七年级生物《病毒》',ex1d:'分类、结构、增殖，20 分钟',ex1t:'七年级生物《病毒》，讲分类、结构和增殖，大约 20 分钟，课件要简洁。',
+ex2:'八年级物理《光的折射》',ex2d:'40 分钟，含提问和小测验',ex2t:'八年级物理《光的折射》，一节课 40 分钟，要有课堂提问和小测验。',
+ex3:'按我上传的要求做',ex3d:'先上传课程要求和模板',ex3t:'我上传了课程要求和模板，请按要求做课件。',
+thinking:'思考中',filesReady:'✅ 课件做好了',open:'打开',reveal:'在文件夹中显示',attach:'附件',lookFiles:'请看我上传的文件。',
+fixing:'这一步没成功，正在自己修正：',remembered:'记住了：',error:'出错了：',remove:'移除',untitled:'新的备课',
+engine:'课件引擎',e_fast:'快速模式（内置）',e_fastD:'稳定、字少，DeepSeek 也能做好，适合日常备课。',e_design:'精美模式（PPT Master）',e_designD:'设计感更强，原生可编辑；需要较强的模型和本机 Python 3.10+，首次使用要安装（约几百 MB）。',e_notInst:'未安装',e_ready:'可以使用',e_noEnv:'已下载，环境未就绪',e_installing:'安装中…',e_error:'安装出错',e_online:'在线安装',e_zip:'从本地 zip 安装',e_url:'或填下载地址（如国内镜像）',e_go:'安装',e_noPy:'这台电脑没有找到 Python 3.10 以上版本。请先到 python.org 下载安装（勾选 Add Python to PATH），然后点“在线安装”重试。',e_credit:'PPT Master 由 Hugo He 开源（MIT 协议）。',
+schedule:'定时备课',lessons:'备课任务',openInbox:'打开待备课',noItems:'把每节课的资料放进“待备课”文件夹的一个子文件夹，定时任务会先为它拟大纲。',
+st_new:'新',st_outline_ready:'大纲待确认',st_needs_info:'需要补充信息',st_confirmed:'已确认 · 今晚生成',st_generating:'处理中',st_done:'已完成',st_failed:'失败',
+a_view:'查看/修改',a_now:'确认并现在生成',a_tonight:'确认 · 今晚生成',a_answer:'去回答',a_retry:'重试',a_open:'打开',a_dismiss:'移除',confirmMsg:'大纲没问题，请开始生成课件。',
+schTitle:'定时备课',schIntro:'到点后自动检查“待备课”文件夹：新课只拟大纲，等你确认后才生成课件。软件关着也会运行（用 Windows 任务计划）；电脑当时关机的话，开机后补跑。',
+k_inbox:'每晚检查待备课',k_plan:'每周按教学计划建课',enabled:'启用',at:'时间',every:'频率',daily:'每天',runNow:'立即运行',budget:'每次定时任务最多使用的 tokens（防止意外花费）',
+nextRun:'下次运行：',lastRuns:'最近运行：',running:'正在运行…',notWin:'定时功能只在 Windows 上可用；这里可以“立即运行”。',saved:'已保存',days:{MON:'周一',TUE:'周二',WED:'周三',THU:'周四',FRI:'周五',SAT:'周六',SUN:'周日'},
+types:{title:'封面',section:'章节',bullets:'要点',two_column:'对比',question:'提问',steps:'步骤',quiz:'测验',summary:'小结'}},
+en:{app:'Lesson Deck Agent',tagline:'Lesson prep, done with you',new:'＋ New lesson',recent:'Recent lessons',memory:'My preferences (memory)',folder:'Open lesson folder',settings:'Settings',settings2:'Settings',
+banner:'No API key yet. Set it once and you won’t be asked again.',bannerBtn:'Set up',
+placeholder:'Describe the lesson, e.g. Year 7 biology "Viruses": classification, structure and replication, 20 minutes. Drag in course requirements, textbook pages or your PPT template.',
+upload:'📎 Upload files',enterHint:'Enter to send · Shift+Enter for a new line',send:'Send',outlineTitle:'Deck outline',outlineEmpty:'The outline appears here once you start.',
+slides:'{n} slides',mins:'about {n} min',draft:'to write',story:'Storyline: ',
+provider:'Model provider',baseUrl:'Base URL',model:'Model name',workspace:'Lesson folder (uploads and generated decks live here)',choose:'Choose…',
+test:'Test connection',cancel:'Cancel',save:'Save',testing:'Testing…',testOk:'✅ Connected: ',keyCur:'Current: {k}. Leave empty to keep it.',keyFirst:'First run: paste your API key (create one on the provider’s “API Keys” page). You only need to do this once.',
+memTitle:'My preferences',memIntro:'The assistant remembers the habits and preferences you mention and applies them next time. Delete anything wrong, or add your own.',memAddLabel:'Add one',memPh:'e.g. I teach Year 7 biology and like minimal slides, at most 4 bullets each',memCat:'Category',add:'Add',done:'Done',del:'Delete',
+memEmpty:'Nothing remembered yet. It will learn your habits as you work together.',byMe:'added by me',byAgent:'noted by the assistant',
+emptyH:'Which lesson are we preparing today?',emptyP:'Tell me the subject, grade, topic and duration. Drag in course requirements, textbook pages or your favourite PPT template.',
+s1:'① Outline first',s2:'② You confirm',s3:'③ PPT + lesson flow card',
+ex1:'Year 7 Biology: Viruses',ex1d:'Classification, structure, replication · 20 min',ex1t:'Year 7 biology "Viruses": classification, structure and replication, about 20 minutes, minimal slides. Slides in English.',
+ex2:'Year 8 Physics: Refraction',ex2d:'40 min, with questions and a quiz',ex2t:'Year 8 physics "Refraction of light", a 40-minute lesson with class questions and a quiz. Slides in English.',
+ex3:'Use my uploaded brief',ex3d:'Upload requirements and a template first',ex3t:'I uploaded the course requirements and a template. Please build the deck to match.',
+thinking:'Thinking',filesReady:'✅ Your deck is ready',open:'Open',reveal:'Show in folder',attach:'Attachments',lookFiles:'Please look at the files I uploaded.',
+fixing:'That step failed; fixing it: ',remembered:'Remembered: ',error:'Error: ',remove:'Remove',untitled:'New lesson',
+engine:'Deck engine',e_fast:'Fast (built-in)',e_fastD:'Stable, concise; works well with DeepSeek. Good for everyday lessons.',e_design:'Design (PPT Master)',e_designD:'Richer design, natively editable; needs a strong model and Python 3.10+ on this computer; one-time install (a few hundred MB).',e_notInst:'Not installed',e_ready:'Ready',e_noEnv:'Downloaded, environment not ready',e_installing:'Installing…',e_error:'Install failed',e_online:'Install online',e_zip:'Install from a local zip',e_url:'Or a download URL (e.g. a mirror)',e_go:'Install',e_noPy:'No Python 3.10+ found on this computer. Install it from python.org (tick “Add Python to PATH”), then click Install online again.',e_credit:'PPT Master is open source by Hugo He (MIT licence).',
+schedule:'Scheduled prep',lessons:'Lessons',openInbox:'Open inbox',noItems:'Put each lesson’s materials in a sub-folder of the Inbox folder; the scheduled task drafts an outline first.',
+st_new:'New',st_outline_ready:'Outline to confirm',st_needs_info:'Needs info',st_confirmed:'Confirmed · builds tonight',st_generating:'Working',st_done:'Done',st_failed:'Failed',
+a_view:'View / edit',a_now:'Confirm & build now',a_tonight:'Confirm · build tonight',a_answer:'Answer',a_retry:'Retry',a_open:'Open',a_dismiss:'Remove',confirmMsg:'The outline looks good. Please build the deck.',
+schTitle:'Scheduled preparation',schIntro:'At the set time the app checks the Inbox folder: new lessons only get an outline; decks are built after you confirm. Runs even when the app is closed (Windows Task Scheduler); if the computer was off, it runs after you log in.',
+k_inbox:'Nightly inbox check',k_plan:'Weekly lessons from the plan',enabled:'On',at:'Time',every:'Repeat',daily:'Daily',runNow:'Run now',budget:'Max tokens per scheduled run (guards against unexpected cost)',
+nextRun:'Next run: ',lastRuns:'Recent runs: ',running:'Running…',notWin:'Scheduling works on Windows only; you can still use Run now.',saved:'Saved',days:{MON:'Mon',TUE:'Tue',WED:'Wed',THU:'Thu',FRI:'Fri',SAT:'Sat',SUN:'Sun'},
+types:{title:'Cover',section:'Section',bullets:'Points',two_column:'Compare',question:'Question',steps:'Steps',quiz:'Quiz',summary:'Summary'}}};
+let L='zh';
+const T=(k,v)=>{let s=(I18N[L][k]??I18N.zh[k]??k);if(v)for(const x in v)s=s.replace('{'+x+'}',v[x]);return s};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ST=null,SID=null,attachments=[],busy=false,autoShown=false,DESK=false,DECK=null;
+const ART=`<svg viewBox="0 0 240 150" aria-hidden="true"><rect x="38" y="14" width="164" height="100" rx="14" fill="#5f8f6d"/><rect x="46" y="22" width="148" height="84" rx="9" fill="#6e9b7b"/>
+<path d="M62 46h60M62 62h86M62 78h44" stroke="#fffdf9" stroke-width="6" stroke-linecap="round" opacity=".85"/><circle cx="168" cy="52" r="12" fill="#f2b84b"/>
+<rect x="96" y="114" width="48" height="8" rx="4" fill="#c9a27c"/><rect x="70" y="122" width="100" height="10" rx="5" fill="#b98e66"/>
+<path d="M186 118c10-14 26-14 32 0-4 16-28 18-32 0z" fill="#d96c3f"/><path d="M202 108c0-6 4-10 8-11" stroke="#5f8f6d" stroke-width="4" stroke-linecap="round" fill="none"/>
+<rect x="16" y="104" width="44" height="12" rx="3" fill="#4f86a6" transform="rotate(-12 38 110)"/><rect x="20" y="116" width="44" height="12" rx="3" fill="#f2b84b" transform="rotate(-4 42 122)"/></svg>`;
+
+function applyLang(){
+  document.documentElement.lang=L==='en'?'en':'zh-CN';document.title=T('app');
+  document.querySelectorAll('[data-i]').forEach(e=>e.textContent=T(e.dataset.i));
+  document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=T(e.dataset.ph));
+  document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===L));
+  renderDeck(DECK);if(log.querySelector('.empty'))emptyState();if(TK)loadTasks();
+}
+document.querySelector('.lang').onclick=async e=>{const b=e.target.closest('button');if(!b)return;L=b.dataset.lang;applyLang();
+  const r=await api('/api/language',{language:L});if(ST)ST.categories=r.categories};
+
+function md(t){ // tiny Markdown: paragraphs, lists, bold
+  const lines=esc(t).split('\n');let html='',list=null;
+  const close=()=>{if(list){html+=`</${list}>`;list=null}};
+  for(const l of lines){
+    const ul=l.match(/^\s*[-*•]\s+(.*)/),ol=l.match(/^\s*\d+[.、)]\s*(.*)/);
+    if(ul||ol){const k=ul?'ul':'ol';if(list!==k){close();html+=`<${k}>`;list=k}html+=`<li>${(ul||ol)[1]}</li>`}
+    else{close();if(l.trim())html+=`<p>${l}</p>`}
+  }
+  close();return html.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+}
+const log=$('#log');
+function add(html,cls){const d=document.createElement('div');d.className=cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+function bubble(role,text){
+  if(role==='user')add(`<div class="bubble">${esc(text).replace(/\n/g,'<br>')}</div>`,'msg user');
+  else add(`<div class="av">备</div><div class="bubble">${md(text)}</div>`,'msg assistant');
+}
+function filesCard(files){
+  const rows=files.map(f=>`<div class="frow"><span>📄 ${esc(f.split(/[\\/]/).pop())}</span><button class="mini" data-open="${esc(f)}">${T('open')}</button><button class="mini" data-folder="${esc(f)}">${T('reveal')}</button></div>`).join('');
+  add(`<b>${T('filesReady')}</b>${rows}`,'files');
+}
+log.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.open)api('/api/open',{path:b.dataset.open});
+  if(b.dataset.folder)api('/api/open',{path:b.dataset.folder,folder:true});
+  if(b.dataset.ex){$('#input').value=T(b.dataset.ex+'t');$('#input').focus()}
+});
+function emptyState(){
+  log.innerHTML=`<div class="empty">${ART}<h2>${T('emptyH')}</h2><p>${T('emptyP')}</p>
+  <div class="steps3"><span>${T('s1')}</span><span>${T('s2')}</span><span>${T('s3')}</span></div>
+  <div class="chips">${[['ex1','🦠'],['ex2','🔦'],['ex3','📂']].map(([k,ic])=>`<button data-ex="${k}"><span>${ic}</span><b>${T(k)}</b><small>${T(k+'d')}</small></button>`).join('')}</div></div>`;
+}
+
+async function api(url,body,method){
+  const r=await fetch(url,{method:method||(body?'POST':'GET'),headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  if(!r.ok)throw new Error((await r.text())||r.status);return r.json();
+}
+async function refresh(){
+  ST=await api('/api/state');DESK=!!ST.desktop;$('#pickWs').hidden=!DESK;$('#ver').textContent='v'+ST.version;
+  $('#sessions').innerHTML=ST.sessions.slice(0,30).map(s=>`<button data-id="${esc(s.id)}" aria-current="${s.id===SID}">${esc(s.title||T('untitled'))}<small>${esc(s.updated)}</small></button>`).join('');
+  $('#keyBanner').style.display=ST.settings.has_key?'none':'flex';
+  if(!ST.settings.has_key&&!autoShown){autoShown=true;openSettings()}
+}
+$('#sessions').onclick=e=>{const b=e.target.closest('button');if(b)loadSession(b.dataset.id)};
+async function loadSession(id){
+  SID=id;const d=await api('/api/session/'+id);
+  log.innerHTML='';if(!d.history.length)emptyState();
+  d.history.forEach(m=>bubble(m.role,m.text));
+  if(d.outputs&&d.outputs.length)filesCard(d.outputs);
+  renderDeck(d.deck);refresh();
+}
+async function newSession(){const d=await api('/api/session/new',{});await loadSession(d.id)}
+$('#newBtn').onclick=newSession;
+
+function renderDeck(deck){
+  DECK=deck;const m=(deck&&deck.meta)||{},sl=(deck&&deck.slides)||[];
+  $('#oTitle').textContent=m.title?(L==='en'?'“'+m.title+'”':'《'+m.title+'》'):T('outlineTitle');
+  const total=sl.reduce((a,s)=>a+(+s.minutes||0),0);
+  $('#oMeta').textContent=sl.length?[m.subject,m.grade,T('slides',{n:sl.length}),total?T('mins',{n:total}):''].filter(Boolean).join(' · '):T('outlineEmpty');
+  $('#oStory').innerHTML=m.storyline?`<div class="story">${T('story')}${esc(m.storyline)}</div>`:'';
+  const TY=I18N[L].types;
+  $('#pages').innerHTML=sl.map((s,i)=>`<div class="pg ${s._draft?'draft':''}"><span class="n">${i+1}</span><span>${esc(s.title||'')}</span><span class="tag ${esc(s.type)}">${esc(TY[s.type]||s.type)}${s._draft?' · '+T('draft'):''}</span></div>`).join('');
+}
+
+// uploads
+async function upload(files){
+  const fd=new FormData();for(const f of files)fd.append('files',f);
+  const r=await fetch('/api/upload',{method:'POST',body:fd});const d=await r.json();
+  attachments.push(...d.saved);drawAtt();
+}
+function drawAtt(){$('#att').innerHTML=attachments.map((a,i)=>`<span>📄 ${esc(a)}<button data-i2="${i}" aria-label="${T('remove')}">×</button></span>`).join('')}
+$('#att').onclick=e=>{const b=e.target.closest('button');if(b){attachments.splice(+b.dataset.i2,1);drawAtt()}};
+$('#attBtn').onclick=async()=>{if(DESK){const d=await api('/api/native/pick-files',{});if(d.saved&&d.saved.length){attachments.push(...d.saved);drawAtt()}}else $('#file').click()};
+$('#file').onchange=e=>{upload(e.target.files);e.target.value=''};
+const cb=$('#cbox');
+['dragenter','dragover'].forEach(x=>cb.addEventListener(x,e=>{e.preventDefault();cb.classList.add('drag')}));
+['dragleave','drop'].forEach(x=>cb.addEventListener(x,e=>{e.preventDefault();cb.classList.remove('drag')}));
+cb.addEventListener('drop',e=>{if(e.dataTransfer.files.length)upload(e.dataTransfer.files)});
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>e.preventDefault());
+
+// send
+async function send(){
+  const text=$('#input').value.trim();if(!text&&!attachments.length||busy)return;
+  if(!SID)await newSession();
+  if(log.querySelector('.empty'))log.innerHTML='';
+  bubble('user',text+(attachments.length?`\n(${T('attach')}: ${attachments.join(', ')})`:''));
+  const body={session_id:SID,text:text||T('lookFiles'),attachments:[...attachments]};
+  $('#input').value='';attachments=[];drawAtt();
+  busy=true;$('#send').disabled=true;
+  const bz=add(`<span class="dots"><i></i><i></i><i></i></span><span>${T('thinking')}</span>`,'busy');
+  try{
+    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error(await r.text());
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+      let i;while((i=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+2);if(line.startsWith('data: '))handle(JSON.parse(line.slice(6)),bz)}}
+  }catch(e){add(esc(T('error')+e.message),'errbox')}
+  bz.remove();busy=false;$('#send').disabled=false;refresh();loadTasks();
+}
+function handle(ev,bz){
+  const keep=()=>log.appendChild(bz),lbl=t=>bz.querySelector('span:last-child').textContent=t;
+  if(ev.type==='status')lbl(T('thinking'));
+  if(ev.type==='tool'){add(esc(ev.label),'act');lbl(ev.label+'…');keep()}
+  if(ev.type==='tool_result'&&!ev.ok){add(esc(T('fixing')+ev.preview),'act err');keep()}
+  if(ev.type==='assistant'){bubble('assistant',ev.text);keep()}
+  if(ev.type==='memory'){add(esc(T('remembered')+ev.item.text),'act rem');keep()}
+  if(ev.type==='deck')renderDeck(ev.deck);
+  if(ev.type==='files'){filesCard(ev.files);keep()}
+  if(ev.type==='error'){add(esc(ev.text),'errbox');keep()}
+}
+$('#send').onclick=send;
+$('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+
+// settings
+function openSettings(){
+  const s=ST.settings,P=ST.presets;
+  $('#prov').innerHTML=Object.entries(P).map(([k,v])=>`<option value="${k}" ${k===s.provider?'selected':''}>${esc(v.label)}</option>`).join('');
+  $('#burl').value=s.base_url;$('#model').value=s.model;$('#key').value='';$('#wsp').value=s.workspace;
+  $('#modelHint').textContent=(P[s.provider]||{}).hint||'';
+  $('#keyNote').textContent=s.has_key?T('keyCur',{k:s.api_key}):T('keyFirst');
+  $('#testres').textContent='';$('#setDlg').showModal();loadSkills();
+}
+let SK=null,skPoll=null;
+async function loadSkills(){SK=await api('/api/skills');drawEngine();
+  const run=SK.known.some(k=>k.job&&k.job.state==='running');
+  if(run&&!skPoll)skPoll=setInterval(loadSkills,2500);if(!run&&skPoll){clearInterval(skPoll);skPoll=null}}
+function drawEngine(){
+  const pm=SK.known.find(k=>k.name==='ppt-master')||{};const job=pm.job;
+  const st=job&&job.state==='running'?T('e_installing'):job&&job.state==='error'?T('e_error'):pm.ready?T('e_ready'):pm.installed?T('e_noEnv'):T('e_notInst');
+  const noPy=job&&job.log&&job.log.includes('NO_PYTHON');
+  $('#engineBox').innerHTML=`<div class="eng"><label><input type="radio" name="eng" value="fast" ${SK.engine!=='ppt-master'?'checked':''}>${T('e_fast')}</label><div class="note">${T('e_fastD')}</div></div>
+  <div class="eng"><label><input type="radio" name="eng" value="ppt-master" ${SK.engine==='ppt-master'?'checked':''} ${pm.installed?'':'disabled'}>${T('e_design')} <span class="chip">${st}</span></label>
+  <div class="note">${T('e_designD')} ${T('e_credit')}</div>
+  ${pm.ready?'':`<div class="acts"><button type="button" class="mini" data-inst="">${T('e_online')}</button>${DESK?`<button type="button" class="mini" data-zip="1">${T('e_zip')}</button>`:''}</div>
+  <div style="display:flex;gap:6px;margin-top:8px"><input id="skUrl" placeholder="${T('e_url')}"><button type="button" class="mini" data-inst="url">${T('e_go')}</button></div>`}
+  ${noPy?`<div class="note" style="color:#8d2a30">${T('e_noPy')}</div>`:''}
+  ${job&&job.log&&job.log.length?`<pre>${esc(job.log.slice(-8).join('\n'))}</pre>`:''}</div>`;
+}
+$('#engineBox').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  let src='';if(b.dataset.inst==='url')src=$('#skUrl').value.trim();
+  if(b.dataset.zip){src=(await api('/api/native/pick-zip',{})).path;if(!src)return}
+  await api('/api/skills/install',{name:'ppt-master',source:src});setTimeout(loadSkills,500);
+};
+$('#engineBox').onchange=async e=>{if(e.target.name==='eng'){SK=Object.assign(SK,await api('/api/engine',{engine:e.target.value}));drawEngine()}};
+$('#prov').onchange=()=>{const p=ST.presets[$('#prov').value];if(p.base_url){$('#burl').value=p.base_url;$('#model').value=p.model}$('#modelHint').textContent=p.hint||''};
+$('#setBtn').onclick=()=>openSettings();
+$('#bannerSet').onclick=()=>openSettings();
+$('#cancelSet').onclick=()=>$('#setDlg').close();
+async function saveSet(){await api('/api/settings',{provider:$('#prov').value,base_url:$('#burl').value,model:$('#model').value,api_key:$('#key').value,workspace:$('#wsp').value});await refresh()}
+$('#saveSet').onclick=async()=>{await saveSet();$('#setDlg').close();loadTasks()};
+$('#testBtn').onclick=async()=>{$('#testres').textContent=T('testing');await saveSet();const r=await api('/api/test',{});
+  $('#testres').textContent=r.ok?T('testOk')+r.reply:'❌ '+r.error;$('#testres').style.color=r.ok?'#3e6e4c':'#8d2a30'};
+$('#folderBtn').onclick=()=>api('/api/open',{path:''});
+$('#pickWs').onclick=async()=>{const d=await api('/api/native/pick-folder',{});if(d.path)$('#wsp').value=d.path};
+
+// memory
+function drawMem(){
+  const C=ST.categories;
+  $('#memList').innerHTML=ST.memory.length?ST.memory.map(m=>`<div class="mem"><div>${esc(m.text)}<small>${esc(C[m.category]||m.category)} · ${m.source==='teacher'?T('byMe'):T('byAgent')} · ${esc(m.updated)}</small></div><button class="mini" data-del="${esc(m.id)}">${T('del')}</button></div>`).join(''):`<p class="note">${T('memEmpty')}</p>`;
+  $('#memCat').innerHTML=Object.entries(C).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
+}
+$('#memBtn').onclick=async()=>{await refresh();drawMem();$('#memDlg').showModal()};
+$('#memList').onclick=async e=>{const b=e.target.closest('[data-del]');if(b){await api('/api/memory/'+b.dataset.del,null,'DELETE');await refresh();drawMem()}};
+$('#memAdd').onclick=async()=>{const x=$('#memText').value.trim();if(!x)return;await api('/api/memory',{text:x,category:$('#memCat').value});$('#memText').value='';await refresh();drawMem()};
+$('#memClose').onclick=()=>$('#memDlg').close();
+
+// lessons inbox & scheduled tasks
+let TK=null,poll=null;
+async function loadTasks(){
+  TK=await api('/api/tasks');
+  const rows=TK.items.filter(x=>x.status!=='done').concat(TK.items.filter(x=>x.status==='done').slice(-5));
+  $('#items').innerHTML=rows.length?rows.map(it=>{
+    const n=esc(it.name),acts=[];
+    if(it.session_id)acts.push(`<button data-a="view" data-n="${n}">${T('a_view')}</button>`);
+    if(it.status==='outline_ready'){acts.push(`<button class="p" data-a="now" data-n="${n}">${T('a_now')}</button>`,`<button data-a="tonight" data-n="${n}">${T('a_tonight')}</button>`)}
+    if(it.status==='needs_info')acts.push(`<button class="p" data-a="view" data-n="${n}">${T('a_answer')}</button>`);
+    if(it.status==='failed')acts.push(`<button data-a="retry" data-n="${n}">${T('a_retry')}</button>`);
+    if(it.status==='done'&&it.outputs&&it.outputs[0])acts.push(`<button data-a="open" data-n="${n}" data-p="${esc(it.outputs[0])}">${T('a_open')}</button>`);
+    if(['done','failed'].includes(it.status))acts.push(`<button data-a="dismiss" data-n="${n}">${T('a_dismiss')}</button>`);
+    return `<div class="it"><b>${n}</b><span class="chip ${esc(it.status)}">${T('st_'+it.status)}</span>${it.message&&it.status!=='done'?`<div class="note">${esc(it.message).slice(0,140)}</div>`:''}<div class="acts">${acts.join('')}</div></div>`}).join(''):`<p class="note">${T('noItems')}</p>`;
+  if(TK.running&&!poll)poll=setInterval(async()=>{await loadTasks();if(!TK.running){clearInterval(poll);poll=null;refresh()}},4000);
+}
+$('#items').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const it=TK.items.find(x=>x.name===b.dataset.n);if(!it)return;
+  if(b.dataset.a==='view')await loadSession(it.session_id);
+  if(b.dataset.a==='now'){await loadSession(it.session_id);$('#input').value=T('confirmMsg');send()}
+  if(b.dataset.a==='tonight')await api('/api/item',{name:it.name,action:'confirm_tonight'});
+  if(b.dataset.a==='retry')await api('/api/item',{name:it.name,action:'retry'});
+  if(b.dataset.a==='dismiss')await api('/api/item',{name:it.name,action:'dismiss'});
+  if(b.dataset.a==='open')await api('/api/open',{path:b.dataset.p});
+  loadTasks();
+};
+$('#inboxBtn').onclick=()=>api('/api/open',{path:TK?TK.folders.inbox:''});
+function drawSch(){
+  const D=I18N[L].days;
+  $('#schList').innerHTML=TK.schedules.map(sc=>{
+    const days=sc.kind==='inbox'?`<select data-k="days"><option value="daily" ${sc.days==='daily'?'selected':''}>${T('daily')}</option>${Object.keys(D).map(d=>`<option value="${d}" ${sc.days===d?'selected':''}>${D[d]}</option>`).join('')}</select>`
+      :`<select data-k="days">${Object.keys(D).map(d=>`<option value="${d}" ${sc.days===d?'selected':''}>${D[d]}</option>`).join('')}</select>`;
+    return `<div class="srow" data-id="${esc(sc.id)}"><input type="checkbox" data-k="enabled" ${sc.enabled?'checked':''} aria-label="${T('enabled')}"><b>${T('k_'+sc.kind)}</b>
+      <div class="cfg">${T('every')} ${days} ${T('at')} <input type="time" data-k="time" value="${esc(sc.time)}"><button class="mini" data-run="${esc(sc.id)}">${T('runNow')}</button>
+      ${sc.next_run?`<span class="note">${T('nextRun')}${esc(sc.next_run)}</span>`:''}</div></div>`}).join('');
+  $('#budget').value=TK.budget;
+  $('#runs').textContent=TK.running?T('running'):(TK.runs.length?T('lastRuns')+TK.runs.slice(0,3).map(r=>`${r.started} ${r.task} ${r.result}`).join(' | '):'');
+  $('#schNote').textContent=TK.supported?'':T('notWin');
+}
+$('#schBtn').onclick=async()=>{await loadTasks();drawSch();$('#schDlg').showModal()};
+$('#schClose').onclick=()=>$('#schDlg').close();
+$('#schList').onclick=async e=>{const b=e.target.closest('[data-run]');if(!b)return;const r=await api('/api/run-task',{id:b.dataset.run});
+  if(!r.ok){$('#schNote').textContent=r.error;return}await loadTasks();drawSch()};
+$('#schSave').onclick=async()=>{
+  const list=[...document.querySelectorAll('#schList .srow')].map(r=>({id:r.dataset.id,enabled:r.querySelector('[data-k=enabled]').checked,time:r.querySelector('[data-k=time]').value,days:r.querySelector('[data-k=days]').value}));
+  const res=await api('/api/schedules',{schedules:list,budget:+$('#budget').value||0});
+  const errs=Object.values(res.results).filter(x=>!x.ok).map(x=>x.error);
+  $('#schNote').textContent=errs.length?errs.join('; '):T('saved');await loadTasks();drawSch();
+};
+
+(async()=>{
+  ST=await api('/api/state');
+  const pref=ST.settings.language;L=pref==='zh'||pref==='en'?pref:((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en');
+  if(pref!==L)await api('/api/language',{language:L}).then(r=>ST.categories=r.categories);
+  applyLang();await refresh();loadTasks();
+  if(ST.sessions.length)await loadSession(ST.sessions[0].id);else emptyState();
+  window.__ready=true;
+})();
+}
+</script>
+</body>
+</html>

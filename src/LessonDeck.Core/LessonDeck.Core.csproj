@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The core has no package dependencies, so it builds and tests anywhere (Linux CI included).
+       PdfPig (Apache-2.0) adds PDF reading; build with -p:PdfPig=false to leave it out. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LessonDeck</RootNamespace>
+    <Version>0.4.0</Version>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <PdfPig Condition="'$(PdfPig)' == ''">true</PdfPig>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PdfPig)' == 'true'">
+    <DefineConstants>$(DefineConstants);PDFPIG</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PdfPig)' == 'true'">
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Web\**\*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
