@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>备课助手</title>
+<style>
+:root{--bg:#f4f7f8;--panel:#fff;--ink:#1d2e36;--mute:#62747c;--line:#dbe5e8;--teal:#2f7f86;--teal2:#e3f0f1;--red:#c8484f;--amber:#e2a23b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;display:grid;grid-template-columns:240px minmax(0,1fr) 300px;background:var(--bg);color:var(--ink);font:15px/1.6 "Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+@media(max-width:1100px){body{grid-template-columns:220px minmax(0,1fr)}#outline{display:none}}
+@media(max-width:720px){body{grid-template-columns:minmax(0,1fr)}#side{display:none}}
+/* 侧栏 */
+#side{background:#163a40;color:#dfeef0;display:flex;flex-direction:column;padding:14px;gap:10px;overflow:auto}
+#side h1{font-size:20px;margin:4px 4px 8px;color:#fff}
+.sbtn{min-height:42px;border-radius:10px;border:1px solid #ffffff30;background:transparent;color:#eaf6f7;text-align:left;padding:0 12px}
+.sbtn.primary{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+#sessions{display:grid;gap:4px;margin-top:6px}
+#sessions button{border:0;background:transparent;color:#cfe3e6;text-align:left;padding:7px 10px;border-radius:8px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sessions button[aria-current=true]{background:#ffffff1a;color:#fff}
+#sessions small{display:block;color:#8fb3b8;font-size:12px}
+.side-foot{margin-top:auto;display:grid;gap:8px}
+/* 对话 */
+main{display:flex;flex-direction:column;height:100vh}
+#log{flex:1;overflow:auto;padding:24px clamp(16px,4vw,48px)}
+.msg{max-width:760px;margin:0 auto 14px;display:flex}
+.msg.user{justify-content:flex-end}
+.bubble{padding:10px 14px;border-radius:14px;white-space:normal;overflow-wrap:anywhere}
+.user .bubble{background:var(--teal);color:#fff;border-bottom-right-radius:4px;max-width:85%}
+.assistant .bubble{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px;width:100%}
+.bubble p{margin:0 0 8px}.bubble p:last-child{margin:0}.bubble ul,.bubble ol{margin:4px 0 8px;padding-left:22px}
+.act{max-width:760px;margin:-6px auto 10px;font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.act::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--teal);flex:none}
+.act.err::before{background:var(--red)}.act.rem::before{background:var(--amber)}
+.errbox{max-width:760px;margin:0 auto 14px;background:#fbeaea;border:1px solid #efc2c4;color:#8d2a30;padding:10px 14px;border-radius:12px}
+.files{max-width:760px;margin:0 auto 14px;background:#eaf5ef;border:1px solid #bfe0cb;border-radius:12px;padding:10px 14px;display:grid;gap:8px}
+.files b{color:#2c6b45}
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.frow span{flex:1;min-width:160px;font-weight:600}
+.mini{min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px}
+.empty{max-width:620px;margin:8vh auto 0;text-align:center;color:var(--mute)}
+.empty h2{color:var(--ink);font-size:28px;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;color:var(--ink);font-size:14px}
+.busy{max-width:760px;margin:0 auto 12px;color:var(--teal);font-size:14px}
+.busy i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--teal);margin-right:6px;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+/* 输入 */
+#composer{border-top:1px solid var(--line);background:var(--panel);padding:12px clamp(12px,4vw,48px)}
+.cbox{max-width:760px;margin:0 auto;border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:8px}
+.cbox.drag{border-color:var(--teal);background:var(--teal2)}
+#att{display:flex;flex-wrap:wrap;gap:6px}
+#att span{background:var(--teal2);color:var(--teal);border-radius:999px;padding:2px 10px;font-size:13px}
+#att button{border:0;background:none;color:var(--teal);padding:0 0 0 4px}
+textarea{width:100%;border:0;resize:none;font:inherit;font-size:16px;min-height:52px;max-height:200px;outline:none;padding:6px}
+.crow{display:flex;gap:8px;align-items:center}
+.crow .hint{flex:1;font-size:12px;color:var(--mute)}
+#send{min-height:40px;padding:0 20px;border-radius:10px;border:0;background:var(--teal);color:#fff;font-weight:600}
+#send:disabled{opacity:.5}
+/* 大纲 */
+#outline{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:16px}
+#outline h3{margin:0 0 4px;font-size:16px}
+#outline .meta{font-size:13px;color:var(--mute);margin-bottom:10px}
+.pg{display:grid;grid-template-columns:28px 1fr auto;gap:6px;align-items:center;padding:7px 8px;border-radius:8px;font-size:14px;border:1px solid transparent}
+.pg:nth-child(odd){background:#f6f9fa}
+.pg em{font-style:normal;color:var(--mute);font-size:12px}
+.pg .n{font-weight:700;color:var(--teal);text-align:center}
+.pg.draft{color:var(--mute)}.pg.draft .n{color:#a9b8bd}
+/* 弹窗 */
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);box-shadow:0 30px 80px #0005}
+dialog::backdrop{background:#0006}
+.dlg{padding:22px}
+.dlg h2{margin:0 0 12px;font-size:22px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:16px}
+.dfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.btn{min-height:42px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:#fff}
+.btn.p{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+#testres{font-size:14px;margin-top:8px;min-height:1.4em}
+.mem{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mem small{display:block;color:var(--mute)}
+.note{font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<aside id="side">
+  <h1>备课助手</h1>
+  <button class="sbtn primary" id="newBtn">＋ 新的备课</button>
+  <div id="sessions"></div>
+  <div class="side-foot">
+    <button class="sbtn" id="memBtn">🧠 我的习惯（记忆）</button>
+    <button class="sbtn" id="folderBtn">📁 打开备课文件夹</button>
+    <button class="sbtn" id="setBtn">⚙ 设置</button>
+  </div>
+</aside>
+
+<main>
+  <div id="log" aria-live="polite"></div>
+  <div id="composer">
+    <div class="cbox" id="cbox">
+      <div id="att"></div>
+      <textarea id="input" placeholder="说说要做什么课件，比如：七年级生物《病毒》，讲分类、结构和增殖，20 分钟。可以把课程要求、教材、模板 PPT 拖进来。"></textarea>
+      <div class="crow">
+        <button class="mini" id="attBtn" title="上传课程要求、教材、模板或图片">📎 上传文件</button>
+        <input type="file" id="file" multiple hidden accept=".txt,.md,.docx,.pdf,.pptx,.png,.jpg,.jpeg">
+        <span class="hint">Enter 发送，Shift+Enter 换行</span>
+        <button id="send">发送</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<aside id="outline">
+  <h3 id="oTitle">课件大纲</h3>
+  <div class="meta" id="oMeta">开始对话后，大纲会显示在这里。</div>
+  <div id="pages"></div>
+</aside>
+
+<dialog id="setDlg"><form method="dialog" class="dlg" id="setForm">
+  <h2>设置</h2>
+  <label for="prov">模型服务商</label><select id="prov"></select>
+  <label for="burl">接口地址（Base URL）</label><input id="burl" autocomplete="off">
+  <label for="model">模型名称</label><input id="model" autocomplete="off">
+  <label for="key">API Key</label><input id="key" type="password" autocomplete="off" placeholder="sk-…">
+  <div class="note" id="keyNote"></div>
+  <label for="wsp">备课文件夹（上传的资料和生成的课件都在这里）</label><input id="wsp">
+  <div id="testres"></div>
+  <div class="dfoot">
+    <button type="button" class="btn" id="testBtn">测试连接</button>
+    <button type="button" class="btn" id="cancelSet">取消</button>
+    <button type="button" class="btn p" id="saveSet">保存</button>
+  </div>
+</form></dialog>
+
+<dialog id="memDlg"><div class="dlg">
+  <h2>我的习惯</h2>
+  <p class="note">备课助手会记住你说过的习惯和偏好，下次自动用上。不对的可以删掉，也可以自己添加。</p>
+  <div id="memList"></div>
+  <label for="memText">添加一条</label>
+  <input id="memText" placeholder="例如：我教七年级生物，喜欢简洁的课件，每页不超过 4 条">
+  <label for="memCat">类别</label><select id="memCat"></select>
+  <div class="dfoot"><button class="btn" id="memAdd">添加</button><button class="btn p" id="memClose">完成</button></div>
+</div></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ST=null,SID=null,attachments=[],busy=false;
+const TYPE={title:'封面',section:'章节',bullets:'要点',two_column:'对比',question:'提问',steps:'步骤',quiz:'测验',summary:'小结'};
+
+function md(t){ // 极简 Markdown：段落、列表、加粗
+  const lines=esc(t).split('\n');let html='',list=null;
+  const close=()=>{if(list){html+=`</${list}>`;list=null}};
+  for(const l of lines){
+    const ul=l.match(/^\s*[-*•]\s+(.*)/),ol=l.match(/^\s*\d+[.、)]\s*(.*)/);
+    if(ul||ol){const k=ul?'ul':'ol';if(list!==k){close();html+=`<${k}>`;list=k}html+=`<li>${(ul||ol)[1]}</li>`}
+    else{close();if(l.trim())html+=`<p>${l}</p>`}
+  }
+  close();return html.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+}
+const log=$('#log');
+function add(html,cls){const d=document.createElement('div');d.className=cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+function bubble(role,text){add(`<div class="bubble">${role==='user'?esc(text).replace(/\n/g,'<br>'):md(text)}</div>`,'msg '+role)}
+function filesCard(files){
+  const rows=files.map(f=>`<div class="frow"><span>${esc(f.split(/[\\/]/).pop())}</span><button class="mini" data-open="${esc(f)}">打开</button><button class="mini" data-folder="${esc(f)}">在文件夹中显示</button></div>`).join('');
+  add(`<b>✅ 已生成文件</b>${rows}`,'files');
+}
+log.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.open)api('/api/open',{path:b.dataset.open});
+  if(b.dataset.folder)api('/api/open',{path:b.dataset.folder,folder:true});
+  if(b.dataset.ex){$('#input').value=b.dataset.ex;$('#input').focus()}
+});
+function emptyState(){
+  log.innerHTML=`<div class="empty"><h2>今天要备哪节课？</h2><p>告诉我学科、年级、课题和时长；有课程要求、教材或自己喜欢的 PPT 模板，直接拖进下面的输入框。我会先给你大纲，确认后再做成 PPT 和讲课流程卡。</p>
+  <div class="chips"><button data-ex="七年级生物《病毒》，讲分类、结构和增殖，大约 20 分钟，课件要简洁。">七年级生物《病毒》</button>
+  <button data-ex="八年级物理《光的折射》，一节课 40 分钟，要有课堂提问和小测验。">八年级物理《光的折射》</button>
+  <button data-ex="我上传了课程要求和模板，请按要求做课件。">按我上传的要求做</button></div></div>`;
+}
+
+async function api(url,body,method){
+  const r=await fetch(url,{method:method||(body?'POST':'GET'),headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  if(!r.ok)throw new Error((await r.text())||r.status);return r.json();
+}
+async function refresh(){
+  ST=await api('/api/state');
+  $('#sessions').innerHTML=ST.sessions.slice(0,30).map(s=>`<button data-id="${esc(s.id)}" aria-current="${s.id===SID}">${esc(s.title||'新的备课')}<small>${esc(s.updated)}</small></button>`).join('');
+  if(!ST.settings.has_key)openSettings(true);
+}
+$('#sessions').onclick=e=>{const b=e.target.closest('button');if(b)loadSession(b.dataset.id)};
+async function loadSession(id){
+  SID=id;const d=await api('/api/session/'+id);
+  log.innerHTML='';if(!d.history.length)emptyState();
+  d.history.forEach(m=>bubble(m.role,m.text));
+  if(d.outputs&&d.outputs.length)filesCard(d.outputs);
+  renderDeck(d.deck);refresh();
+}
+async function newSession(){const d=await api('/api/session/new',{});await loadSession(d.id)}
+$('#newBtn').onclick=newSession;
+
+function renderDeck(deck){
+  const m=(deck&&deck.meta)||{},sl=(deck&&deck.slides)||[];
+  $('#oTitle').textContent=m.title?'《'+m.title+'》':'课件大纲';
+  const total=sl.reduce((a,s)=>a+(+s.minutes||0),0);
+  $('#oMeta').textContent=sl.length?[m.subject,m.grade,`${sl.length} 页`,total?`约 ${total} 分钟`:''].filter(Boolean).join(' · '):'开始对话后，大纲会显示在这里。';
+  $('#pages').innerHTML=sl.map((s,i)=>`<div class="pg ${s._draft?'draft':''}"><span class="n">${i+1}</span><span>${esc(s.title||'')}</span><em>${esc(TYPE[s.type]||s.type)}${s._draft?' · 待写':''}</em></div>`).join('');
+}
+
+// 上传
+async function upload(files){
+  const fd=new FormData();for(const f of files)fd.append('files',f);
+  const r=await fetch('/api/upload',{method:'POST',body:fd});const d=await r.json();
+  attachments.push(...d.saved);drawAtt();
+}
+function drawAtt(){$('#att').innerHTML=attachments.map((a,i)=>`<span>📄 ${esc(a)}<button data-i="${i}" aria-label="移除">×</button></span>`).join('')}
+$('#att').onclick=e=>{const b=e.target.closest('button');if(b){attachments.splice(+b.dataset.i,1);drawAtt()}};
+$('#attBtn').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{upload(e.target.files);e.target.value=''};
+const cb=$('#cbox');
+['dragenter','dragover'].forEach(t=>cb.addEventListener(t,e=>{e.preventDefault();cb.classList.add('drag')}));
+['dragleave','drop'].forEach(t=>cb.addEventListener(t,e=>{e.preventDefault();cb.classList.remove('drag')}));
+cb.addEventListener('drop',e=>{if(e.dataTransfer.files.length)upload(e.dataTransfer.files)});
+
+// 发送
+async function send(){
+  const text=$('#input').value.trim();if(!text&&!attachments.length||busy)return;
+  if(!SID)await newSession();
+  if(log.querySelector('.empty'))log.innerHTML='';
+  bubble('user',text+(attachments.length?`\n（附件：${attachments.join('、')}）`:''));
+  const body={session_id:SID,text:text||'请看我上传的文件。',attachments:[...attachments]};
+  $('#input').value='';attachments=[];drawAtt();
+  busy=true;$('#send').disabled=true;
+  const bz=add('<i></i><span>思考中…</span>','busy');
+  try{
+    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error(await r.text());
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+      let i;while((i=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+2);if(line.startsWith('data: '))handle(JSON.parse(line.slice(6)),bz)}}
+  }catch(e){add(esc('出错了：'+e.message),'errbox')}
+  bz.remove();busy=false;$('#send').disabled=false;refresh();
+}
+function handle(ev,bz){
+  const keep=()=>log.appendChild(bz);
+  if(ev.type==='status')bz.querySelector('span').textContent=ev.text;
+  if(ev.type==='tool'){add(esc(ev.label),'act');bz.querySelector('span').textContent=ev.label+'…';keep()}
+  if(ev.type==='tool_result'&&!ev.ok){add(esc('这一步没成功，正在自己修正：'+ev.preview),'act err');keep()}
+  if(ev.type==='assistant'){bubble('assistant',ev.text);keep()}
+  if(ev.type==='memory'){add(esc('记住了：'+ev.item.text),'act rem');keep()}
+  if(ev.type==='deck')renderDeck(ev.deck);
+  if(ev.type==='files'){filesCard(ev.files);keep()}
+  if(ev.type==='error'){add(esc(ev.text),'errbox');keep()}
+}
+$('#send').onclick=send;
+$('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+
+// 设置
+function openSettings(first){
+  const s=ST.settings,P=ST.presets;
+  $('#prov').innerHTML=Object.entries(P).map(([k,v])=>`<option value="${k}" ${k===s.provider?'selected':''}>${esc(v.label)}</option>`).join('');
+  $('#burl').value=s.base_url;$('#model').value=s.model;$('#key').value='';$('#wsp').value=s.workspace;
+  $('#keyNote').textContent=s.has_key?('当前：'+s.api_key+'。留空表示不修改。'):'第一次使用：请填写 API Key（在服务商网站的“API Keys”页面创建）。';
+  $('#testres').textContent='';$('#setDlg').showModal();
+}
+$('#prov').onchange=()=>{const p=ST.presets[$('#prov').value];if(p.base_url){$('#burl').value=p.base_url;$('#model').value=p.model}};
+$('#setBtn').onclick=()=>openSettings();
+$('#cancelSet').onclick=()=>$('#setDlg').close();
+async function saveSet(){await api('/api/settings',{provider:$('#prov').value,base_url:$('#burl').value,model:$('#model').value,api_key:$('#key').value,workspace:$('#wsp').value});await refresh()}
+$('#saveSet').onclick=async()=>{await saveSet();$('#setDlg').close()};
+$('#testBtn').onclick=async()=>{$('#testres').textContent='正在测试…';await saveSet();const r=await api('/api/test',{});
+  $('#testres').textContent=r.ok?'✅ 连接成功：'+r.reply:'❌ '+r.error;$('#testres').style.color=r.ok?'#2c6b45':'#8d2a30'};
+$('#folderBtn').onclick=()=>api('/api/open',{path:''});
+
+// 记忆
+function drawMem(){
+  const C=ST.categories;
+  $('#memList').innerHTML=ST.memory.length?ST.memory.map(m=>`<div class="mem"><div>${esc(m.text)}<small>${esc(C[m.category]||m.category)} · ${m.source==='teacher'?'我添加的':'助手记下的'} · ${esc(m.updated)}</small></div><button class="mini" data-del="${esc(m.id)}">删除</button></div>`).join(''):'<p class="note">还没有记忆。和助手多聊几次，它会记下你的习惯。</p>';
+  $('#memCat').innerHTML=Object.entries(C).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
+}
+$('#memBtn').onclick=async()=>{await refresh();drawMem();$('#memDlg').showModal()};
+$('#memList').onclick=async e=>{const b=e.target.closest('[data-del]');if(b){await api('/api/memory/'+b.dataset.del,null,'DELETE');await refresh();drawMem()}};
+$('#memAdd').onclick=async()=>{const t=$('#memText').value.trim();if(!t)return;await api('/api/memory',{text:t,category:$('#memCat').value});$('#memText').value='';await refresh();drawMem()};
+$('#memClose').onclick=()=>$('#memDlg').close();
+
+(async()=>{await refresh();if(ST.sessions.length)await loadSession(ST.sessions[0].id);else{emptyState()}})();
+}
+</script>
+</body>
+</html>
