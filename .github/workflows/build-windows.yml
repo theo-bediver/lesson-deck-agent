@@ -25,6 +25,7 @@ jobs:
           --collect-data pptx --collect-data docx
           --collect-submodules uvicorn
           --collect-all webview --collect-all clr_loader --hidden-import clr
+          --paths .
           packaging/launcher.py
       - name: Smoke test (server + desktop components load)
         timeout-minutes: 4
