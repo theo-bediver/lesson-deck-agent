@@ -7,5 +7,6 @@ pyinstaller --noconfirm --onefile --windowed --name LessonDeckAgent ^
   --collect-data pptx --collect-data docx ^
   --collect-submodules uvicorn ^
   --collect-all webview --collect-all clr_loader --hidden-import clr ^
+  --paths . ^
   packaging/launcher.py
 pause
