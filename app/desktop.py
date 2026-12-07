@@ -128,6 +128,15 @@ def smoke() -> int:
 
 
 def main() -> None:
+    if "--run-task" in sys.argv:  # started by Windows Task Scheduler: no window
+        setup_logging()
+        from .runner import run_task
+        i = sys.argv.index("--run-task")
+        task_id = sys.argv[i + 1] if i + 1 < len(sys.argv) else "nightly"
+        try:
+            log.info("scheduled run %s: %s", task_id, run_task(task_id))
+        finally:
+            os._exit(0)
     if "--smoke" in sys.argv:
         code = smoke()
         os._exit(code)  # hard exit: pythonnet can hang interpreter shutdown

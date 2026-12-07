@@ -24,6 +24,12 @@ class Ctx:
     memory: Memory
     emit: Callable[[dict], None] = field(default=lambda e: None)
     ui_lang: str = "zh"
+    done_dir: Path | None = None          # where finished decks go (default: <workspace>/output)
+    mode: str = "chat"                    # chat | outline | generate | plan  (the last three are unattended)
+    item: str = ""                        # inbox item this session belongs to
+    on_rendered: Callable[[list, list], None] | None = None
+    on_info_needed: Callable[[list], None] | None = None
+    on_new_item: Callable[[str, str], str] | None = None
 
     @property
     def uploads(self) -> Path:
@@ -58,9 +64,32 @@ def schemas() -> list[dict]:
     return [v["schema"] for v in REGISTRY.values()]
 
 
+# Tools allowed in each unattended phase (chat mode allows everything except the unattended-only tools)
+PHASE_TOOLS = {
+    "outline": {"list_files", "read_document", "inspect_template", "set_outline", "view_deck", "request_info", "remember",
+                "list_skills"},
+    "plan": {"list_files", "read_document", "create_inbox_item", "list_inbox"},
+}
+UNATTENDED_ONLY = {"request_info", "create_inbox_item", "list_inbox"}
+
+
+def allowed(name: str, ctx: Ctx) -> bool:
+    if ctx.mode in PHASE_TOOLS:
+        return name in PHASE_TOOLS[ctx.mode]
+    if ctx.mode == "chat":
+        return name not in UNATTENDED_ONLY
+    return name not in {"create_inbox_item", "list_inbox"}  # generate phase
+
+
+def schemas_for(ctx: Ctx) -> list[dict]:
+    return [v["schema"] for k, v in REGISTRY.items() if allowed(k, ctx)]
+
+
 def dispatch(name: str, args: dict, ctx: Ctx) -> dict:
     if name not in REGISTRY:
         return {"error": f"There is no tool named {name}."}
+    if not allowed(name, ctx):
+        return {"error": f"{name} is not available in this phase ({ctx.mode})."}
     try:
         return REGISTRY[name]["fn"](ctx, **args)
     except TypeError as e:
@@ -207,7 +236,7 @@ def t_render_deck(ctx: Ctx) -> dict:
     lang = norm(meta.get("language") or ctx.ui_lang)
     tpl = ctx.resolve(meta["template"]) if meta.get("template") else None
     name = _safe(meta.get("title") or t("deck_default", lang))
-    folder = ctx.workspace / "output" / name
+    folder = (ctx.done_dir or ctx.workspace / "output") / name
     folder.mkdir(parents=True, exist_ok=True)
     pptx_path, card_path = folder / f"{name}.pptx", folder / t("card_file", lang)
     issues, layouts = render_deck(deck, tpl, pptx_path, ctx.workspace, lang)
@@ -219,9 +248,11 @@ def t_render_deck(ctx: Ctx) -> dict:
     want = float(meta.get("total_minutes") or 0)
     if want and abs(total - want) > max(3, want * 0.15):
         issues.append(f"Slide minutes add up to {total:g}, but the plan is {want:g} minutes. Adjust `minutes`.")
-    rel = [str(p.relative_to(ctx.workspace)) for p in (pptx_path, card_path)]
+    rel = [str(p.relative_to(ctx.workspace)).replace("\\", "/") for p in (pptx_path, card_path)]
     ctx.session.outputs = rel
     ctx.session.save()
+    if ctx.on_rendered:
+        ctx.on_rendered(rel, issues)
     ctx.emit({"type": "files", "files": rel})
     return {"files": rel, "layouts_used": layouts, "issues": issues,
             "next": "If there are issues, fix those slides and render again; otherwise tell the teacher the files are ready and ask them to check."}
@@ -242,6 +273,40 @@ def t_remember(ctx: Ctx, text: str, category: str) -> dict:
 @tool("forget", "Delete a memory item (when the teacher says it is wrong or no longer applies).", {"id": {"type": "string"}}, ["id"])
 def t_forget(ctx: Ctx, id: str) -> dict:  # noqa: A002 - matches the schema field name
     return {"ok": ctx.memory.remove(id)}
+
+
+# ---------------- unattended runs ----------------
+@tool("request_info",
+      "Unattended runs only: the teacher is not present and essential information is missing (and not in memory). "
+      "Record the questions for the teacher instead of guessing, then finish.",
+      {"questions": {"type": "array", "items": {"type": "string"}, "description": "1-3 short questions in the teacher's language"}},
+      ["questions"])
+def t_request_info(ctx: Ctx, questions: list) -> dict:
+    qs = [str(q).strip() for q in questions if str(q).strip()][:3]
+    if not qs:
+        return {"error": "questions must not be empty"}
+    if ctx.on_info_needed:
+        ctx.on_info_needed(qs)
+    return {"ok": True, "next": "Stop here and reply with one short sentence."}
+
+
+@tool("list_inbox", "Weekly planning only: list lessons already waiting in the inbox, to avoid duplicates.", {})
+def t_list_inbox(ctx: Ctx) -> dict:
+    from ..workspace import Layout
+    lay = Layout.ensure(ctx.workspace, ctx.ui_lang)
+    return {"inbox": [p.name for p in sorted(lay.inbox.iterdir()) if not p.name.startswith(".")],
+            "done": [p.name for p in sorted(lay.done.iterdir()) if p.is_dir()][-30:]}
+
+
+@tool("create_inbox_item",
+      "Weekly planning only: create one lesson to prepare in the inbox, with a task description the outline phase will read.",
+      {"name": {"type": "string", "description": "folder name, e.g. '2026-12-15 Viruses' or '2026-12-15 病毒'"},
+       "task": {"type": "string", "description": "plain-language task: subject, grade, topic, textbook pages, duration, language, special requests"}},
+      ["name", "task"])
+def t_create_inbox_item(ctx: Ctx, name: str, task: str) -> dict:
+    if not ctx.on_new_item:
+        return {"error": "Not available here."}
+    return {"ok": True, "created": ctx.on_new_item(name, task)}
 
 
 def preview(result: dict) -> str:

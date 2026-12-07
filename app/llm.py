@@ -20,6 +20,7 @@ class LLM:
         from openai import OpenAI  # imported lazily so tests run without it
 
         self.settings = settings
+        self.used_tokens = 0
         self.client = OpenAI(api_key=settings.api_key, base_url=settings.base_url, timeout=180, max_retries=3)
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None) -> dict:
@@ -31,6 +32,8 @@ class LLM:
             resp = self.client.chat.completions.create(**kwargs)
         except Exception as e:  # noqa: BLE001 - turn network/auth errors into friendly messages
             raise LLMError(explain_error(e, self.lang)) from e
+        usage = getattr(resp, "usage", None)
+        self.used_tokens += int(getattr(usage, "total_tokens", 0) or 0)
         m = resp.choices[0].message
         calls = [
             {"id": tc.id, "type": "function", "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"}}
@@ -64,6 +67,7 @@ class ScriptedLLM:
     def __init__(self, script: list[dict] | Callable[[list[dict]], dict]):
         self.script = script
         self.calls: list[list[dict]] = []
+        self.used_tokens = 0
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None) -> dict:
         self.calls.append(messages)
