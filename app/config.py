@@ -41,6 +41,12 @@ class Settings:
     workspace: str = field(default_factory=lambda: str(default_workspace()))
     temperature: float = 0.4
     language: str = "auto"  # UI language: auto / zh / en
+    run_budget_tokens: int = 2_000_000  # stop an unattended run after this many tokens
+    schedules: list = field(default_factory=lambda: [
+        {"id": "nightly", "kind": "inbox", "enabled": False, "time": "21:30", "days": "daily"},
+        {"id": "weekly", "kind": "plan", "enabled": False, "time": "20:00", "days": "SUN"},
+    ])
+    engine: str = "fast"  # fast = built-in renderer; or the name of an installed design skill
 
     @classmethod
     def path(cls) -> Path:
@@ -73,9 +79,12 @@ class Settings:
         return d
 
     def ws(self) -> Path:
+        """Root of the fixed lesson folder (created with its standard sub-folders)."""
+        return self.layout().root
+
+    def layout(self):
+        from .workspace import Layout
         p = Path(self.workspace).expanduser()
         if not p.is_absolute():
             p = default_workspace()
-        for sub in ("uploads", "output"):
-            (p / sub).mkdir(parents=True, exist_ok=True)
-        return p
+        return Layout.ensure(p, self.ui_lang())

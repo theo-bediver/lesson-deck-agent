@@ -9,7 +9,7 @@ from .llm import LLMError
 from .memory import REFLECT_PROMPT, Memory, parse_reflection
 from .prompts import build_system
 from .session import Session
-from .tools import Ctx, dispatch, preview, schemas
+from .tools import Ctx, dispatch, preview, schemas_for
 
 MAX_STEPS = 40
 KEEP_RECENT = 14  # the most recent messages stay intact; older long tool results are trimmed
@@ -32,11 +32,14 @@ def label(name: str, a: dict, lang: str) -> str:
 
 class Agent:
     def __init__(self, llm, session: Session, memory: Memory, ctx: Ctx, emit: Callable[[dict], None] | None = None,
-                 reflect: bool = True):
+                 reflect: bool = True, extra_system: str = "", budget_tokens: int = 0):
         self.llm, self.session, self.memory, self.ctx = llm, session, memory, ctx
         self.emit = emit or (lambda e: None)
         self.ctx.emit = self.emit
         self.reflect_enabled = reflect
+        self.extra_system = extra_system
+        self.budget_tokens = budget_tokens  # 0 = no limit
+        self.stopped_for_budget = False
 
     @property
     def lang(self) -> str:
@@ -51,8 +54,10 @@ class Agent:
             summary = f"'{deck['meta'].get('title', '')}', {len(deck['slides'])} slides, {done} written. Call view_deck for details."
         else:
             summary = "(no draft yet)"
-        return {"role": "system", "content": build_system(self.memory.as_prompt(), ", ".join(files) or "(none)",
-                                                           summary, lang_name(self.lang))}
+        content = build_system(self.memory.as_prompt(), ", ".join(files) or "(none)", summary, lang_name(self.lang))
+        if self.extra_system:
+            content += "\n\n" + self.extra_system
+        return {"role": "system", "content": content}
 
     def _context(self) -> list[dict]:
         msgs = []
@@ -76,12 +81,19 @@ class Agent:
         for _ in range(MAX_STEPS):
             self.emit({"type": "status"})
             try:
-                msg = self.llm.chat(self._context(), tools=schemas())
+                msg = self.llm.chat(self._context(), tools=schemas_for(self.ctx))
             except LLMError as e:
                 self.emit({"type": "error", "text": str(e)})
                 self.session.save()
                 return ""
             self.session.messages.append(msg)
+            if self.budget_tokens and getattr(self.llm, "used_tokens", 0) > self.budget_tokens:
+                self.stopped_for_budget = True
+                if msg.get("tool_calls"):  # unanswered tool calls would break the next request
+                    self.session.messages.pop()
+                final = "Stopped: token budget for this run was reached."
+                self.emit({"type": "error", "text": final})
+                break
             calls = msg.get("tool_calls") or []
             if msg.get("content") and calls:
                 self.emit({"type": "assistant", "text": msg["content"], "partial": True})

@@ -86,6 +86,22 @@ input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radi
 .mem{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .mem small{display:block;color:var(--mute)}
 .note{font-size:13px;color:var(--mute)}
+#tasks{margin-bottom:18px}
+#tasks h3{display:flex;align-items:center;gap:8px}
+#tasks h3 button{margin-left:auto}
+.it{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px;background:#fbfdfd}
+.it b{display:block;overflow-wrap:anywhere}
+.chip{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;margin:3px 0;background:#e9eef0;color:var(--mute)}
+.chip.outline_ready{background:#fdf3e6;color:#8a5a12}.chip.needs_info{background:#fbeaea;color:#8d2a30}
+.chip.confirmed,.chip.generating{background:var(--teal2);color:var(--teal)}.chip.done{background:#eaf5ef;color:#2c6b45}.chip.failed{background:#fbeaea;color:#8d2a30}
+.it .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.it .acts button{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:13px}
+.it .acts button.p{background:var(--teal);color:#fff;border-color:var(--teal)}
+.srow{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.srow input[type=checkbox]{width:22px;min-height:22px}
+.srow .cfg{display:flex;gap:8px;flex-wrap:wrap;align-items:center;grid-column:1/-1}
+.srow .cfg input,.srow .cfg select{width:auto}
+.runs{font-size:13px;color:var(--mute);margin-top:8px}
 </style>
 </head>
 <body>
@@ -94,6 +110,7 @@ input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radi
   <button class="sbtn primary" id="newBtn" data-i="new"></button>
   <div id="sessions"></div>
   <div class="side-foot">
+    <button class="sbtn" id="schBtn" data-i="schedule"></button>
     <button class="sbtn" id="memBtn" data-i="memory"></button>
     <button class="sbtn" id="folderBtn" data-i="folder"></button>
     <button class="sbtn" id="setBtn" data-i="settings"></button>
@@ -119,6 +136,7 @@ input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radi
 </main>
 
 <aside id="outline">
+  <div id="tasks"><h3><span data-i="lessons"></span><button class="mini" id="inboxBtn" data-i="openInbox"></button></h3><div id="items"></div></div>
   <h3 id="oTitle"></h3>
   <div class="meta" id="oMeta"></div>
   <div id="pages"></div>
@@ -140,6 +158,16 @@ input,select{width:100%;min-height:42px;border:1px solid var(--line);border-radi
     <button type="button" class="btn p" id="saveSet" data-i="save"></button>
   </div>
 </form></dialog>
+
+<dialog id="schDlg"><div class="dlg">
+  <h2 data-i="schTitle"></h2>
+  <p class="note" data-i="schIntro"></p>
+  <div id="schList"></div>
+  <label for="budget" data-i="budget"></label><input id="budget" type="number" min="100000" step="100000">
+  <div class="runs" id="runs"></div>
+  <div class="note" id="schNote"></div>
+  <div class="dfoot"><button class="btn" id="schClose" data-i="cancel"></button><button class="btn p" id="schSave" data-i="save"></button></div>
+</div></dialog>
 
 <dialog id="memDlg"><div class="dlg">
   <h2 data-i="memTitle"></h2>
@@ -169,6 +197,12 @@ ex2:'八年级物理《光的折射》',ex2t:'八年级物理《光的折射》�
 ex3:'按我上传的要求做',ex3t:'我上传了课程要求和模板，请按要求做课件。',
 thinking:'思考中…',filesReady:'✅ 已生成文件',open:'打开',reveal:'在文件夹中显示',attach:'附件',lookFiles:'请看我上传的文件。',
 fixing:'这一步没成功，正在自己修正：',remembered:'记住了：',error:'出错了：',remove:'移除',untitled:'新的备课',
+schedule:'⏰ 定时备课',lessons:'备课任务',openInbox:'打开待备课',noItems:'把每节课的资料放进“待备课”文件夹的一个子文件夹，定时任务会先为它拟大纲。',
+st_new:'新',st_outline_ready:'大纲待确认',st_needs_info:'需要补充信息',st_confirmed:'已确认·今晚生成',st_generating:'处理中',st_done:'已完成',st_failed:'失败',
+a_view:'查看/修改',a_now:'确认并现在生成',a_tonight:'确认·今晚生成',a_answer:'去回答',a_retry:'重试',a_open:'打开',a_dismiss:'移除',confirmMsg:'大纲没问题，请开始生成课件。',
+schTitle:'定时备课',schIntro:'到点后自动检查“待备课”文件夹：新课只拟大纲，等你确认后才生成课件。软件关着也会运行（用 Windows 任务计划）；电脑当时关机的话，开机后补跑。',
+k_inbox:'每晚检查待备课',k_plan:'每周按教学计划建课',enabled:'启用',at:'时间',every:'频率',daily:'每天',runNow:'立即运行',budget:'每次定时任务最多使用的 tokens（防止意外花费）',
+nextRun:'下次运行：',lastRuns:'最近运行：',running:'正在运行…',notWin:'定时功能只在 Windows 上可用；这里可以“立即运行”。',saved:'已保存',days:{MON:'周一',TUE:'周二',WED:'周三',THU:'周四',FRI:'周五',SAT:'周六',SUN:'周日'},
 types:{title:'封面',section:'章节',bullets:'要点',two_column:'对比',question:'提问',steps:'步骤',quiz:'测验',summary:'小结'}},
 en:{app:'Lesson Deck Agent',new:'＋ New lesson',memory:'🧠 My preferences (memory)',folder:'📁 Open lesson folder',settings:'⚙ Settings',settings2:'Settings',
 banner:'No API key yet. Set it once and you won’t be asked again.',bannerBtn:'Set up',
@@ -185,6 +219,12 @@ ex2:'Year 8 Physics: Refraction',ex2t:'Year 8 physics "Refraction of light", a 4
 ex3:'Use my uploaded brief',ex3t:'I uploaded the course requirements and a template. Please build the deck to match.',
 thinking:'Thinking…',filesReady:'✅ Files ready',open:'Open',reveal:'Show in folder',attach:'Attachments',lookFiles:'Please look at the files I uploaded.',
 fixing:'That step failed; fixing it: ',remembered:'Remembered: ',error:'Error: ',remove:'Remove',untitled:'New lesson',
+schedule:'⏰ Scheduled prep',lessons:'Lessons',openInbox:'Open inbox',noItems:'Put each lesson’s materials in a sub-folder of the Inbox folder; the scheduled task drafts an outline first.',
+st_new:'New',st_outline_ready:'Outline to confirm',st_needs_info:'Needs info',st_confirmed:'Confirmed · builds tonight',st_generating:'Working',st_done:'Done',st_failed:'Failed',
+a_view:'View / edit',a_now:'Confirm & build now',a_tonight:'Confirm · build tonight',a_answer:'Answer',a_retry:'Retry',a_open:'Open',a_dismiss:'Remove',confirmMsg:'The outline looks good. Please build the deck.',
+schTitle:'Scheduled preparation',schIntro:'At the set time the app checks the Inbox folder: new lessons only get an outline; decks are built after you confirm. Runs even when the app is closed (Windows Task Scheduler); if the computer was off, it runs after you log in.',
+k_inbox:'Nightly inbox check',k_plan:'Weekly lessons from the plan',enabled:'On',at:'Time',every:'Repeat',daily:'Daily',runNow:'Run now',budget:'Max tokens per scheduled run (guards against unexpected cost)',
+nextRun:'Next run: ',lastRuns:'Recent runs: ',running:'Running…',notWin:'Scheduling works on Windows only; you can still use Run now.',saved:'Saved',days:{MON:'Mon',TUE:'Tue',WED:'Wed',THU:'Thu',FRI:'Fri',SAT:'Sat',SUN:'Sun'},
 types:{title:'Cover',section:'Section',bullets:'Points',two_column:'Compare',question:'Question',steps:'Steps',quiz:'Quiz',summary:'Summary'}}};
 let L='zh';
 const T=(k,v)=>{let s=(I18N[L][k]??I18N.zh[k]??k);if(v)for(const x in v)s=s.replace('{'+x+'}',v[x]);return s};
@@ -197,7 +237,7 @@ function applyLang(){
   document.querySelectorAll('[data-i]').forEach(e=>e.textContent=T(e.dataset.i));
   document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=T(e.dataset.ph));
   document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===L));
-  renderDeck(DECK);if(log.querySelector('.empty'))emptyState();
+  renderDeck(DECK);if(log.querySelector('.empty'))emptyState();if(TK)loadTasks();
 }
 document.querySelector('.lang').onclick=async e=>{const b=e.target.closest('button');if(!b)return;L=b.dataset.lang;applyLang();
   const r=await api('/api/language',{language:L});if(ST)ST.categories=r.categories};
@@ -292,7 +332,7 @@ async function send(){
     for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
       let i;while((i=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+2);if(line.startsWith('data: '))handle(JSON.parse(line.slice(6)),bz)}}
   }catch(e){add(esc(T('error')+e.message),'errbox')}
-  bz.remove();busy=false;$('#send').disabled=false;refresh();
+  bz.remove();busy=false;$('#send').disabled=false;refresh();loadTasks();
 }
 function handle(ev,bz){
   const keep=()=>log.appendChild(bz);
@@ -338,6 +378,56 @@ $('#memList').onclick=async e=>{const b=e.target.closest('[data-del]');if(b){awa
 $('#memAdd').onclick=async()=>{const x=$('#memText').value.trim();if(!x)return;await api('/api/memory',{text:x,category:$('#memCat').value});$('#memText').value='';await refresh();drawMem()};
 $('#memClose').onclick=()=>$('#memDlg').close();
 
+// lessons inbox & scheduled tasks
+let TK=null,poll=null;
+async function loadTasks(){
+  TK=await api('/api/tasks');
+  const rows=TK.items.filter(x=>x.status!=='done').concat(TK.items.filter(x=>x.status==='done').slice(-5));
+  $('#items').innerHTML=rows.length?rows.map(it=>{
+    const n=esc(it.name),acts=[];
+    if(it.session_id)acts.push(`<button data-a="view" data-n="${n}">${T('a_view')}</button>`);
+    if(it.status==='outline_ready'){acts.push(`<button class="p" data-a="now" data-n="${n}">${T('a_now')}</button>`,`<button data-a="tonight" data-n="${n}">${T('a_tonight')}</button>`)}
+    if(it.status==='needs_info')acts.push(`<button class="p" data-a="view" data-n="${n}">${T('a_answer')}</button>`);
+    if(it.status==='failed')acts.push(`<button data-a="retry" data-n="${n}">${T('a_retry')}</button>`);
+    if(it.status==='done'&&it.outputs&&it.outputs[0])acts.push(`<button data-a="open" data-n="${n}" data-p="${esc(it.outputs[0])}">${T('a_open')}</button>`);
+    if(['done','failed'].includes(it.status))acts.push(`<button data-a="dismiss" data-n="${n}">${T('a_dismiss')}</button>`);
+    return `<div class="it"><b>${n}</b><span class="chip ${esc(it.status)}">${T('st_'+it.status)}</span>${it.message&&it.status!=='done'?`<div class="note">${esc(it.message).slice(0,140)}</div>`:''}<div class="acts">${acts.join('')}</div></div>`}).join(''):`<p class="note">${T('noItems')}</p>`;
+  if(TK.running&&!poll)poll=setInterval(async()=>{await loadTasks();if(!TK.running){clearInterval(poll);poll=null;refresh()}},4000);
+}
+$('#items').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const it=TK.items.find(x=>x.name===b.dataset.n);if(!it)return;
+  if(b.dataset.a==='view')await loadSession(it.session_id);
+  if(b.dataset.a==='now'){await loadSession(it.session_id);$('#input').value=T('confirmMsg');send()}
+  if(b.dataset.a==='tonight')await api('/api/item',{name:it.name,action:'confirm_tonight'});
+  if(b.dataset.a==='retry')await api('/api/item',{name:it.name,action:'retry'});
+  if(b.dataset.a==='dismiss')await api('/api/item',{name:it.name,action:'dismiss'});
+  if(b.dataset.a==='open')await api('/api/open',{path:b.dataset.p});
+  loadTasks();
+};
+$('#inboxBtn').onclick=()=>api('/api/open',{path:TK?TK.folders.inbox:''});
+function drawSch(){
+  const D=I18N[L].days;
+  $('#schList').innerHTML=TK.schedules.map(sc=>{
+    const days=sc.kind==='inbox'?`<select data-k="days"><option value="daily" ${sc.days==='daily'?'selected':''}>${T('daily')}</option>${Object.keys(D).map(d=>`<option value="${d}" ${sc.days===d?'selected':''}>${D[d]}</option>`).join('')}</select>`
+      :`<select data-k="days">${Object.keys(D).map(d=>`<option value="${d}" ${sc.days===d?'selected':''}>${D[d]}</option>`).join('')}</select>`;
+    return `<div class="srow" data-id="${esc(sc.id)}"><input type="checkbox" data-k="enabled" ${sc.enabled?'checked':''} aria-label="${T('enabled')}"><b>${T('k_'+sc.kind)}</b>
+      <div class="cfg">${T('every')} ${days} ${T('at')} <input type="time" data-k="time" value="${esc(sc.time)}"><button class="mini" data-run="${esc(sc.id)}">${T('runNow')}</button>
+      ${sc.next_run?`<span class="note">${T('nextRun')}${esc(sc.next_run)}</span>`:''}</div></div>`}).join('');
+  $('#budget').value=TK.budget;
+  $('#runs').textContent=TK.running?T('running'):(TK.runs.length?T('lastRuns')+TK.runs.slice(0,3).map(r=>`${r.started} ${r.task} ${r.result}`).join(' | '):'');
+  $('#schNote').textContent=TK.supported?'':T('notWin');
+}
+$('#schBtn').onclick=async()=>{await loadTasks();drawSch();$('#schDlg').showModal()};
+$('#schClose').onclick=()=>$('#schDlg').close();
+$('#schList').onclick=async e=>{const b=e.target.closest('[data-run]');if(!b)return;const r=await api('/api/run-task',{id:b.dataset.run});
+  if(!r.ok){$('#schNote').textContent=r.error;return}await loadTasks();drawSch()};
+$('#schSave').onclick=async()=>{
+  const list=[...document.querySelectorAll('#schList .srow')].map(r=>({id:r.dataset.id,enabled:r.querySelector('[data-k=enabled]').checked,time:r.querySelector('[data-k=time]').value,days:r.querySelector('[data-k=days]').value}));
+  const res=await api('/api/schedules',{schedules:list,budget:+$('#budget').value||0});
+  const errs=Object.values(res.results).filter(x=>!x.ok).map(x=>x.error);
+  $('#schNote').textContent=errs.length?errs.join('; '):T('saved');await loadTasks();drawSch();
+};
+
 // desktop integration
 function onDesk(){if(DESK||!window.pywebview||!window.pywebview.api)return;DESK=true;$('#pickWs').hidden=false}
 window.addEventListener('pywebviewready',onDesk);onDesk();
@@ -347,7 +437,7 @@ $('#pickWs').onclick=async()=>{const f=await window.pywebview.api.pick_folder();
   ST=await api('/api/state');
   const pref=ST.settings.language;L=pref==='zh'||pref==='en'?pref:((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en');
   if(pref!==L)await api('/api/language',{language:L}).then(r=>ST.categories=r.categories);
-  applyLang();await refresh();
+  applyLang();await refresh();loadTasks();
   if(ST.sessions.length)await loadSession(ST.sessions[0].id);else emptyState();
 })();
 }

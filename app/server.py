@@ -21,6 +21,9 @@ from .llm import LLM, LLMError
 from .i18n import t
 from .memory import Memory, category_labels
 from .session import Session
+from .workspace import CONFIRMED, NEW, TaskStore
+from .runner import finish_item, last_runs, run_task
+from . import schedule
 from .tools import Ctx
 
 WEB = Path(getattr(sys, "_MEIPASS", Path(__file__).parent.parent)) / "app" / "web"
@@ -143,12 +146,19 @@ def chat(body: ChatIn):
             s = settings()
             sess = Session(sessions_dir(), body.session_id)
             mem = memory()
-            ctx = Ctx(workspace=s.ws(), session=sess, memory=mem, ui_lang=s.ui_lang())
             try:
                 llm = make_llm(s)
             except LLMError as e:
                 q.put({"type": "error", "text": str(e)})
                 return
+            lay = s.layout()
+            ctx = Ctx(workspace=lay.root, session=sess, memory=mem, ui_lang=s.ui_lang(), done_dir=lay.done)
+            store = TaskStore(lay)
+            item = store.by_session(sess.id)
+            if item:  # this chat belongs to an inbox lesson: finish it when the deck is rendered
+                ctx.item = item
+                ctx.on_rendered = lambda files, issues: finish_item(lay, store, item, sess, files, issues,
+                                                                    getattr(llm, "used_tokens", 0), s.ui_lang())
             Agent(llm, sess, mem, ctx, emit=q.put).run(body.text, body.attachments)
             q.put({"type": "title", "text": sess.title})
         except Exception as e:  # noqa: BLE001
@@ -230,3 +240,90 @@ def set_language(body: LangIn):
         s.language = body.language
         s.save()
     return {"language": s.language, "categories": category_labels(s.ui_lang())}
+
+
+# ---------------- lessons inbox & scheduled tasks ----------------
+_run_thread: threading.Thread | None = None
+
+
+@app.get("/api/tasks")
+def tasks():
+    s = settings()
+    lay = s.layout()
+    store = TaskStore(lay)
+    store.scan_inbox()
+    scheds = []
+    for sc in s.schedules:
+        scheds.append({**sc, **(schedule.query(sc["id"]) if sc.get("enabled") else {})})
+    return {"supported": schedule.supported(), "schedules": scheds, "budget": s.run_budget_tokens,
+            "items": store.listing(), "runs": last_runs(s, 5),
+            "running": bool(_run_thread and _run_thread.is_alive()) or (lay.agent / "run.lock").exists(),
+            "folders": {k: lay.rel(getattr(lay, k)) for k in ("inbox", "templates", "plan", "done", "review")}}
+
+
+class SchedulesIn(BaseModel):
+    schedules: list[dict]
+    budget: int = 0
+
+
+@app.post("/api/schedules")
+def save_schedules(body: SchedulesIn):
+    s = settings()
+    by_id = {x["id"]: x for x in s.schedules}
+    results = {}
+    for sc in body.schedules:
+        if sc.get("id") not in by_id:
+            continue
+        cur = by_id[sc["id"]]
+        cur["enabled"] = bool(sc.get("enabled"))
+        if re.fullmatch(r"\d{1,2}:\d{2}", str(sc.get("time", ""))):
+            cur["time"] = sc["time"]
+        if sc.get("days") == "daily" or all(d in schedule.DAYS for d in str(sc.get("days", "")).split(",")):
+            cur["days"] = sc.get("days") or cur["days"]
+        results[cur["id"]] = schedule.register(cur)
+    if body.budget > 0:
+        s.run_budget_tokens = body.budget
+    s.save()
+    return {"results": results}
+
+
+class RunIn(BaseModel):
+    id: str
+
+
+@app.post("/api/run-task")
+def run_now(body: RunIn):
+    global _run_thread
+    if _run_thread and _run_thread.is_alive():
+        raise HTTPException(409, "busy")
+    s = settings()
+    if not s.api_key and not os.environ.get("LESSON_AGENT_FAKE"):
+        return {"ok": False, "error": t("err_no_key", s.ui_lang())}
+    factory = (lambda: make_llm(s))
+    _run_thread = threading.Thread(target=lambda: run_task(body.id, s, factory), daemon=True)
+    _run_thread.start()
+    return {"ok": True}
+
+
+class ItemIn(BaseModel):
+    name: str
+    action: str
+    notes: str = ""
+
+
+@app.post("/api/item")
+def item_action(body: ItemIn):
+    s = settings()
+    store = TaskStore(s.layout())
+    if body.name not in store.items:
+        raise HTTPException(404)
+    if body.action == "confirm_tonight":
+        store.set(body.name, status=CONFIRMED, notes=body.notes)
+    elif body.action == "retry":
+        store.set(body.name, status=NEW, tried_outline=False, message="")
+    elif body.action == "dismiss":
+        store.items.pop(body.name, None)
+        store.save()
+    else:
+        raise HTTPException(400)
+    return {"ok": True}
