@@ -1,4 +1,4 @@
-"""一次备课会话：对话记录 + 正在制作的课件草稿。保存在本机，可随时继续。"""
+"""One lesson-planning session: conversation + the deck draft. Saved locally so it can be resumed."""
 from __future__ import annotations
 
 import json
@@ -15,12 +15,12 @@ class Session:
         self.messages: list[dict] = []
         self.deck: dict = {"meta": {}, "slides": []}
         self.outputs: list[str] = []
-        self.title = "新的备课"
+        self.title = ""
         p = self.path
         if sid and p.exists():
             d = json.loads(p.read_text(encoding="utf-8"))
             self.messages, self.deck = d.get("messages", []), d.get("deck", self.deck)
-            self.outputs, self.title = d.get("outputs", []), d.get("title", self.title)
+            self.outputs, self.title = d.get("outputs", []), d.get("title", "")
 
     @property
     def path(self) -> Path:
@@ -32,7 +32,7 @@ class Session:
         self.path.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
 
     def visible_history(self) -> list[dict]:
-        """给界面显示的对话（隐藏工具细节）。"""
+        """Conversation for the UI (tool details hidden)."""
         out = []
         for m in self.messages:
             if m["role"] == "user":

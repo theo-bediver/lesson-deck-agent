@@ -1,4 +1,4 @@
-"""程序入口：启动本地服务并打开浏览器。打包成 exe 后双击即运行。"""
+"""Browser entry point (development): start the local server and open the default browser."""
 from __future__ import annotations
 
 import socket
@@ -37,7 +37,7 @@ def main() -> None:
     from app.server import app
 
     threading.Thread(target=lambda: (time.sleep(1.2), webbrowser.open(f"http://{HOST}:{port}")), daemon=True).start()
-    print(f"备课助手已启动：http://{HOST}:{port}  （关闭这个窗口即退出）")
+    print(f"Lesson Deck Agent running at http://{HOST}:{port} (close this window to quit)")
     uvicorn.run(app, host=HOST, port=port, log_level="warning")
 
 

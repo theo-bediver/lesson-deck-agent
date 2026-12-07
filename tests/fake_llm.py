@@ -1,4 +1,4 @@
-"""假模型：不联网，按固定剧本调用工具。用于自动测试和离线演示界面（LESSON_AGENT_FAKE=1）。"""
+"""Fake model: no network, follows a fixed script of tool calls. Used by tests and the offline UI demo (LESSON_AGENT_FAKE=1)."""
 from __future__ import annotations
 
 import copy
@@ -12,17 +12,17 @@ from .sample_deck import OUTLINE, SLIDES
 class FakeTeacherLLM:
     def chat(self, messages, tools=None):
         last = messages[-1]
-        if last["role"] == "user" and last["content"].startswith("你是记忆整理员"):
+        if last["role"] == "user" and last["content"].startswith("You maintain a teacher"):
             return {"role": "assistant", "content": json.dumps(
                 {"items": [{"text": "教七年级生物，喜欢简洁的课件", "category": "profile"}]}, ensure_ascii=False)}
         if not tools:
-            return {"role": "assistant", "content": "连接成功"}
-        # 本轮老师说的话 & 本轮已经调用过的工具
+            return {"role": "assistant", "content": "OK"}
+        # what the teacher said this turn, and the tools already called this turn
         i = max(k for k, m in enumerate(messages) if m["role"] == "user")
         said = messages[i]["content"]
         used = [json.loads(m["content"]) and m for m in messages[i + 1:] if m["role"] == "tool"]
         names = [c["function"]["name"] for m in messages[i + 1:] if m["role"] == "assistant" for c in m.get("tool_calls", [])]
-        if any(w in said for w in ("开始", "可以", "确认", "做吧")):
+        if any(w in said for w in ("开始", "可以", "确认", "做吧", "start", "go ahead")):
             if "write_slides" not in names:
                 return self._call("write_slides", {"slides": copy.deepcopy(SLIDES[:4])})
             if names.count("write_slides") == 1:

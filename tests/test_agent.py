@@ -1,4 +1,4 @@
-"""端到端测试：用假模型跑完整个流程，检查生成的 PPT、流程卡和记忆。运行：python -m pytest -q"""
+"""End-to-end tests with a fake model: full flow, generated PPT, flow card and memory. Run: python -m pytest -q"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,13 +14,13 @@ from app.tools import Ctx
 from .fake_llm import FakeTeacherLLM
 
 
-def make(tmp: Path, llm):
+def make(tmp: Path, llm, ui_lang: str = "zh"):
     ws = tmp / "ws"
     (ws / "uploads").mkdir(parents=True)
     (ws / "output").mkdir()
     sess, mem = Session(tmp / "sessions"), Memory(tmp / "memory.json")
     events: list[dict] = []
-    agent = Agent(llm, sess, mem, Ctx(workspace=ws, session=sess, memory=mem), emit=events.append)
+    agent = Agent(llm, sess, mem, Ctx(workspace=ws, session=sess, memory=mem, ui_lang=ui_lang), emit=events.append)
     return agent, ws, sess, mem, events
 
 
@@ -50,7 +50,7 @@ def test_validation_errors_are_returned_to_model(tmp_path):
     agent.reflect_enabled = False
     agent.run("测试")
     tool_msgs = [m for m in sess.messages if m["role"] == "tool"]
-    assert "太长" in tool_msgs[-1]["content"]
+    assert "too long" in tool_msgs[-1]["content"]
     assert sess.deck["slides"][0].get("_draft")
 
 
@@ -66,3 +66,22 @@ def test_path_escape_blocked(tmp_path):
     from app.tools import dispatch
     res = dispatch("read_document", {"path": "../../etc/passwd"}, agent.ctx)
     assert "error" in res
+
+
+def test_english_lesson_labels(tmp_path):
+    """An English lesson gets English notes and an English flow card name."""
+    from .sample_deck import OUTLINE, SLIDES
+    import copy
+    outline = dict(copy.deepcopy(OUTLINE), language="en")
+    llm = ScriptedLLM([
+        {"role": "assistant", "content": "", "tool_calls": [tool_call("set_outline", outline)]},
+        {"role": "assistant", "content": "", "tool_calls": [tool_call("write_slides", {"slides": copy.deepcopy(SLIDES)}, 1)]},
+        {"role": "assistant", "content": "", "tool_calls": [tool_call("render_deck", {}, 2)]},
+        {"role": "assistant", "content": "Done"},
+    ])
+    agent, ws, sess, mem, events = make(tmp_path, llm, ui_lang="en")
+    agent.reflect_enabled = False
+    agent.run("Year 7 biology, viruses")
+    assert sess.outputs[1].endswith("Lesson flow card.docx")
+    prs = Presentation(str(ws / sess.outputs[0]))
+    assert "Transition:" in prs.slides[2].notes_slide.notes_text_frame.text

@@ -1,4 +1,4 @@
-"""一页纸讲课流程卡（.docx，横向 A4，可打印）。"""
+"""One-page lesson flow card (.docx, A4 landscape, printable)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,7 +10,9 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-FONT = "微软雅黑"
+from ..i18n import t
+
+FONT = "微软雅黑"  # Microsoft YaHei, also covers Latin text
 TEAL, RED, MUTE = RGBColor(0x22, 0x82, 0x93), RGBColor(0xB9, 0x3B, 0x45), RGBColor(0x6B, 0x7B, 0x82)
 
 
@@ -34,7 +36,7 @@ def _shade(cell, hex_fill):
     tcpr.append(shd)
 
 
-def render_card(deck: dict, out: Path) -> None:
+def render_card(deck: dict, out: Path, lang: str = "zh") -> None:
     meta = deck.get("meta", {})
     slides = deck.get("slides", [])
     doc = Document()
@@ -46,29 +48,30 @@ def render_card(deck: dict, out: Path) -> None:
     sec.top_margin = sec.bottom_margin = Cm(1.4)
 
     p = doc.add_paragraph()
-    _run(p, f"{meta.get('title', '课件')}　讲课流程卡", 16, True, TEAL)
-    info = "　".join(x for x in [meta.get("subject", ""), meta.get("grade", "")] if x)
+    _run(p, t("card_title", lang, title=meta.get("title") or t("deck_default", lang)), 16, True, TEAL)
+    info = "  ".join(x for x in [meta.get("subject", ""), meta.get("grade", "")] if x)
     total = sum(float(s.get("minutes") or 0) for s in slides)
     p = doc.add_paragraph()
-    _run(p, (info + "　" if info else "") + f"共 {len(slides)} 页，约 {total:g} 分钟", 9.5, color=MUTE)
+    _run(p, (info + "  " if info else "") + t("card_meta", lang, n=len(slides), m=f"{total:g}"), 9.5, color=MUTE)
     if meta.get("storyline"):
         p = doc.add_paragraph()
-        _run(p, "一条主线：", 10, True, RED)
+        _run(p, t("card_story", lang), 10, True, RED)
         _run(p, meta["storyline"], 10)
 
-    heads = ["页", "环节", "时间", "学生做什么", "老师要讲清楚的一句话", "过渡语（接下一页）"]
+    heads = t("card_heads", lang).split("|")
     widths = [Cm(1.0), Cm(4.0), Cm(1.2), Cm(5.0), Cm(7.5), Cm(7.6)]
-    t = doc.add_table(rows=1, cols=len(heads))
-    t.style = "Table Grid"
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table = doc.add_table(rows=1, cols=len(heads))
+    table.style = "Table Grid"
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
     for i, h in enumerate(heads):
-        c = t.rows[0].cells[i]
+        c = table.rows[0].cells[i]
         c.width = widths[i]
         _shade(c, "228293")
         _run(c.paragraphs[0], h, 9.5, True, RGBColor(0xFF, 0xFF, 0xFF))
     for i, s in enumerate(slides):
-        row = t.add_row().cells
-        vals = [str(i + 1), s.get("title", ""), f"{s['minutes']:g}′" if isinstance(s.get("minutes"), (int, float)) else "—",
+        row = table.add_row().cells
+        mins = s.get("minutes")
+        vals = [str(i + 1), s.get("title", ""), f"{mins:g}′" if isinstance(mins, (int, float)) else "—",
                 s.get("activity", "") or "—", s.get("key_point", "") or "—",
                 ("“" + s["transition"].strip("“”\"") + "”") if s.get("transition") else "—"]
         for k, v in enumerate(vals):

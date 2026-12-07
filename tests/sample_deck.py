@@ -1,4 +1,4 @@
-"""测试用的示例课件草稿：七年级生物《病毒》的一部分。"""
+"""Sample deck draft for tests: part of a Year 7 (Chinese curriculum) biology lesson on viruses, in Chinese."""
 OUTLINE = {
     "title": "病毒", "subject": "生物", "grade": "七年级", "total_minutes": 20,
     "storyline": "病毒长得各不一样（分类）→ 打开看，里面都一样（结构）→ 没有细胞怎么变多（增殖）",
