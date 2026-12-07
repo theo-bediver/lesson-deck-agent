@@ -27,6 +27,7 @@ jobs:
           --collect-all webview --collect-all clr_loader --hidden-import clr
           packaging/launcher.py
       - name: Smoke test (server + desktop components load)
+        timeout-minutes: 3
         shell: pwsh
         run: |
           $p = Start-Process -FilePath dist\LessonDeckAgent.exe -ArgumentList '--smoke' -Wait -PassThru

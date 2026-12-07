@@ -1,10 +1,11 @@
-"""模型调用层：OpenAI 兼容的 chat.completions + 工具调用。"""
+"""Model layer: OpenAI-compatible chat.completions with tool calling."""
 from __future__ import annotations
 
 import json
 from typing import Any, Callable
 
 from .config import Settings
+from .i18n import t
 
 
 class LLMError(RuntimeError):
@@ -13,9 +14,10 @@ class LLMError(RuntimeError):
 
 class LLM:
     def __init__(self, settings: Settings):
+        self.lang = settings.ui_lang()
         if not settings.api_key:
-            raise LLMError("还没有设置 API Key。请先在“设置”里填写。")
-        from openai import OpenAI  # 延迟导入，测试时可不装
+            raise LLMError(t("err_no_key", self.lang))
+        from openai import OpenAI  # imported lazily so tests run without it
 
         self.settings = settings
         self.client = OpenAI(api_key=settings.api_key, base_url=settings.base_url, timeout=180, max_retries=3)
@@ -27,8 +29,8 @@ class LLM:
             kwargs["tool_choice"] = "auto"
         try:
             resp = self.client.chat.completions.create(**kwargs)
-        except Exception as e:  # noqa: BLE001 - 把各种网络/鉴权错误统一成中文提示
-            raise LLMError(explain_error(e)) from e
+        except Exception as e:  # noqa: BLE001 - turn network/auth errors into friendly messages
+            raise LLMError(explain_error(e, self.lang)) from e
         m = resp.choices[0].message
         calls = [
             {"id": tc.id, "type": "function", "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"}}
@@ -40,24 +42,24 @@ class LLM:
         return out
 
 
-def explain_error(e: Exception) -> str:
+def explain_error(e: Exception, lang: str = "zh") -> str:
     s = f"{type(e).__name__}: {e}"
     low = s.lower()
     if "401" in s or "authentication" in low or "invalid api key" in low:
-        return "API Key 不正确或已失效，请在“设置”里检查。"
+        return t("err_auth", lang)
     if "402" in s or "insufficient" in low or "balance" in low:
-        return "API 账户余额不足，请到服务商网站充值。"
+        return t("err_balance", lang)
     if "429" in s or "rate" in low:
-        return "请求太频繁或服务繁忙，请稍等一会儿再试。"
+        return t("err_rate", lang)
     if "timeout" in low or "timed out" in low:
-        return "连接超时，请检查网络后重试。"
+        return t("err_timeout", lang)
     if "connection" in low:
-        return "连不上模型服务，请检查网络，或确认设置里的接口地址正确。"
-    return "调用模型出错：" + s[:300]
+        return t("err_conn", lang)
+    return t("err_other", lang) + s[:300]
 
 
 class ScriptedLLM:
-    """测试用：按顺序返回预先写好的回复，或由函数根据对话生成回复。"""
+    """For tests: returns pre-written replies in order, or builds them from a function."""
 
     def __init__(self, script: list[dict] | Callable[[list[dict]], dict]):
         self.script = script
@@ -68,10 +70,10 @@ class ScriptedLLM:
         if callable(self.script):
             return self.script(messages)
         if not self.script:
-            return {"role": "assistant", "content": "（脚本结束）"}
+            return {"role": "assistant", "content": "(end of script)"}
         return self.script.pop(0)
 
 
 def tool_call(name: str, args: dict, idx: int = 0) -> dict:
-    """测试辅助：构造一个工具调用。"""
+    """Test helper: build one tool call."""
     return {"id": f"call_{name}_{idx}", "type": "function", "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}

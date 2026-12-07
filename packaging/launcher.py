@@ -1,4 +1,4 @@
-"""PyInstaller 入口：默认启动桌面版。"""
+"""PyInstaller entry point: start the desktop app."""
 from app.desktop import main
 
 if __name__ == "__main__":

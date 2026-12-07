@@ -1,2 +1,2 @@
-"""备课助手 Agent：用国内可用的大模型 API，按老师的模板和习惯生成课件。"""
+"""Lesson Deck Agent: builds lesson slides for teachers with any OpenAI-compatible model."""
 __version__ = "0.2.0"

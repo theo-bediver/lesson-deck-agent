@@ -1,12 +1,13 @@
-"""桌面版入口：独立的软件窗口（Windows 上用系统自带的 Edge WebView2），不再借用浏览器。
+"""Desktop entry point: a real app window (Edge WebView2 on Windows) instead of a browser tab.
 
-结构：后台线程跑本地服务（和网页版同一套代码），前台是原生窗口；
-原生能力（选文件、选文件夹、打开文件）通过 js_api 暴露给界面。
-如果这台电脑缺少 WebView2，就自动退回到浏览器打开，保证能用。
+The local server (same code as the browser version) runs in a background thread; the window shows the UI.
+Native features (file/folder pickers) are exposed to the UI through js_api.
+If WebView2 is missing, it falls back to the default browser so the app still works.
 """
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 import sys
 import threading
@@ -51,7 +52,7 @@ def start_server() -> str:
     threading.Thread(target=server.run, daemon=True).start()
     url = f"http://{HOST}:{port}"
     if not wait_ready(url):
-        raise RuntimeError("本地服务没有启动成功")
+        raise RuntimeError("local server failed to start")
     return url
 
 
@@ -64,7 +65,7 @@ def _dialog(kind: str):
 
 
 class NativeApi:
-    """界面里通过 window.pywebview.api.xxx() 调用。"""
+    """Called from the UI as window.pywebview.api.xxx()."""
 
     def __init__(self):
         self.window = None
@@ -73,10 +74,10 @@ class NativeApi:
         return True
 
     def pick_files(self) -> list[str]:
-        """系统文件选择框：选中的文件复制进备课文件夹的 uploads。"""
+        """Native file picker; selected files are copied into the workspace uploads folder."""
         paths = self.window.create_file_dialog(
             _dialog("open"), allow_multiple=True,
-            file_types=("课程资料与模板 (*.txt;*.md;*.docx;*.pdf;*.pptx;*.png;*.jpg;*.jpeg)", "所有文件 (*.*)"))
+            file_types=("Lesson materials (*.txt;*.md;*.docx;*.pdf;*.pptx;*.png;*.jpg;*.jpeg)", "All files (*.*)"))
         if not paths:
             return []
         up = Settings.load().ws() / "uploads"
@@ -97,13 +98,13 @@ class NativeApi:
 
 
 def smoke() -> int:
-    """打包自检（CI 用）：服务能起来、桌面组件能加载。结果写进当前目录的 smoke.log。"""
+    """Packaging self-check for CI: the server starts and the desktop components load. Writes smoke.log."""
     out = Path("smoke.log")
     try:
         url = start_server()
         import webview  # noqa: F401
         if sys.platform.startswith("win"):
-            from webview.platforms import edgechromium  # noqa: F401  会加载 pythonnet 和 WebView2 组件
+            from webview.platforms import edgechromium  # noqa: F401  loads pythonnet and the WebView2 assemblies
         out.write_text(f"OK {url}\n", encoding="utf-8")
         return 0
     except Exception as e:  # noqa: BLE001
@@ -113,7 +114,8 @@ def smoke() -> int:
 
 def main() -> None:
     if "--smoke" in sys.argv:
-        sys.exit(smoke())
+        code = smoke()
+        os._exit(code)  # hard exit: pythonnet can hang interpreter shutdown
     logpath = setup_logging()
     url = start_server()
     log.info("server at %s", url)
@@ -121,13 +123,15 @@ def main() -> None:
         import webview
 
         api = NativeApi()
-        api.window = webview.create_window("备课助手", url, js_api=api, width=1320, height=860, min_size=(960, 640),
+        api.window = webview.create_window("备课助手 · Lesson Deck Agent", url, js_api=api, width=1320, height=860, min_size=(960, 640),
                                            text_select=True)
         webview.start(private_mode=False, storage_path=str(data_dir() / "webview"))
-    except Exception:  # noqa: BLE001 - 没有 WebView2 等情况，退回浏览器
+        log.info("window closed")
+        os._exit(0)  # window closed: quit, including the server thread
+    except Exception:  # noqa: BLE001 - e.g. no WebView2: fall back to the browser
         log.exception("desktop window failed, falling back to browser")
         webbrowser.open(url)
-        print(f"备课助手已在浏览器中打开：{url}（日志：{logpath}）")
+        print(f"Opened in the browser: {url} (log: {logpath})")
         while True:
             time.sleep(3600)
 

@@ -1,4 +1,4 @@
-"""命令行调试入口：python -m app.cli  （用设置里的模型，或环境变量 LESSON_AGENT_API_KEY）。"""
+"""Command-line entry for debugging: python -m app.cli (uses the saved settings or LESSON_AGENT_API_KEY)."""
 from __future__ import annotations
 
 import sys
@@ -18,11 +18,11 @@ def show(ev: dict) -> None:
     elif t == "tool_result" and not ev["ok"]:
         print(f"  ! {ev['preview']}")
     elif t == "assistant":
-        print("\n助手：" + ev["text"] + "\n")
+        print("\nAssistant: " + ev["text"] + "\n")
     elif t == "memory":
-        print(f"  ✎ 记住：{ev['item']['text']}")
+        print(f"  ✎ remembered: {ev['item']['text']}")
     elif t == "files":
-        print("  ✓ 生成：" + "，".join(ev["files"]))
+        print("  ✓ files: " + ", ".join(ev["files"]))
     elif t == "error":
         print("  ✗ " + ev["text"])
 
@@ -30,11 +30,11 @@ def show(ev: dict) -> None:
 def main() -> None:
     s = Settings.load()
     sess, mem = Session(data_dir() / "sessions"), Memory(data_dir() / "memory.json")
-    agent = Agent(LLM(s), sess, mem, Ctx(workspace=s.ws(), session=sess, memory=mem), emit=show)
-    print(f"模型：{s.model} @ {s.base_url}\n备课文件夹：{s.ws()}\n输入 q 退出。把文件放进 uploads 文件夹后可以直接提到它。")
+    agent = Agent(LLM(s), sess, mem, Ctx(workspace=s.ws(), session=sess, memory=mem, ui_lang=s.ui_lang()), emit=show)
+    print(f"Model: {s.model} @ {s.base_url}\nWorkspace: {s.ws()}\nType q to quit. Put files in the uploads folder and mention them by name.")
     first = " ".join(sys.argv[1:])
     while True:
-        text = first or input("老师：").strip()
+        text = first or input("Teacher: ").strip()
         first = ""
         if text in ("q", "quit", "exit"):
             break

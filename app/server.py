@@ -1,4 +1,4 @@
-"""本地网页界面的后端。只监听 127.0.0.1，别人访问不到。"""
+"""Backend for the app UI. Listens on 127.0.0.1 only, so nobody else on the network can reach it."""
 from __future__ import annotations
 
 import json
@@ -18,12 +18,13 @@ from . import __version__
 from .agent import Agent
 from .config import PRESETS, Settings, data_dir
 from .llm import LLM, LLMError
-from .memory import CATEGORIES, Memory
+from .i18n import t
+from .memory import Memory, category_labels
 from .session import Session
 from .tools import Ctx
 
 WEB = Path(getattr(sys, "_MEIPASS", Path(__file__).parent.parent)) / "app" / "web"
-app = FastAPI(title="备课助手")
+app = FastAPI(title="Lesson Deck Agent")
 _locks: dict[str, threading.Lock] = {}
 
 
@@ -40,7 +41,7 @@ def sessions_dir() -> Path:
 
 
 def make_llm(s: Settings):
-    if os.environ.get("LESSON_AGENT_FAKE"):  # 演示/测试模式
+    if os.environ.get("LESSON_AGENT_FAKE"):  # demo / test mode, no network
         from tests.fake_llm import FakeTeacherLLM
         return FakeTeacherLLM()
     return LLM(s)
@@ -55,7 +56,7 @@ def index():
 def state():
     s = settings()
     return {"version": __version__, "settings": s.public(), "presets": PRESETS, "sessions": Session.list_all(sessions_dir()),
-            "memory": memory().items, "categories": CATEGORIES}
+            "memory": memory().items, "categories": category_labels(s.ui_lang())}
 
 
 class SettingsIn(BaseModel):
@@ -64,6 +65,7 @@ class SettingsIn(BaseModel):
     model: str
     api_key: str = ""
     workspace: str = ""
+    language: str = ""
 
 
 @app.post("/api/settings")
@@ -74,6 +76,8 @@ def save_settings(body: SettingsIn):
         s.api_key = body.api_key.strip()
     if body.workspace.strip():
         s.workspace = body.workspace.strip()
+    if body.language in ("zh", "en", "auto"):
+        s.language = body.language
     s.save()
     s.ws()
     return s.public()
@@ -83,7 +87,7 @@ def save_settings(body: SettingsIn):
 def test_connection():
     s = settings()
     try:
-        out = make_llm(s).chat([{"role": "user", "content": "请只回复四个字：连接成功"}])
+        out = make_llm(s).chat([{"role": "user", "content": "Reply with exactly: OK"}])
         return {"ok": True, "reply": out.get("content", "")[:50]}
     except LLMError as e:
         return {"ok": False, "error": str(e)}
@@ -131,7 +135,7 @@ def chat(body: ChatIn):
         raise HTTPException(400)
     lock = _locks.setdefault(body.session_id, threading.Lock())
     if not lock.acquire(blocking=False):
-        raise HTTPException(409, "上一条还在处理中")
+        raise HTTPException(409, "busy")
     q: queue.Queue = queue.Queue()
 
     def work():
@@ -139,7 +143,7 @@ def chat(body: ChatIn):
             s = settings()
             sess = Session(sessions_dir(), body.session_id)
             mem = memory()
-            ctx = Ctx(workspace=s.ws(), session=sess, memory=mem)
+            ctx = Ctx(workspace=s.ws(), session=sess, memory=mem, ui_lang=s.ui_lang())
             try:
                 llm = make_llm(s)
             except LLMError as e:
@@ -148,7 +152,7 @@ def chat(body: ChatIn):
             Agent(llm, sess, mem, ctx, emit=q.put).run(body.text, body.attachments)
             q.put({"type": "title", "text": sess.title})
         except Exception as e:  # noqa: BLE001
-            q.put({"type": "error", "text": f"程序出错：{type(e).__name__}: {e}"})
+            q.put({"type": "error", "text": t("err_program", settings().ui_lang()) + f"{type(e).__name__}: {e}"})
         finally:
             q.put({"type": "done"})
             lock.release()
@@ -213,3 +217,16 @@ def open_path(body: OpenIn):
     else:
         subprocess.Popen(["xdg-open", str(target)])
     return {"ok": True}
+
+
+class LangIn(BaseModel):
+    language: str
+
+
+@app.post("/api/language")
+def set_language(body: LangIn):
+    s = settings()
+    if body.language in ("zh", "en", "auto"):
+        s.language = body.language
+        s.save()
+    return {"language": s.language, "categories": category_labels(s.ui_lang())}
