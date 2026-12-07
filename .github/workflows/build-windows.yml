@@ -11,32 +11,32 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-dotnet@v4
         with:
-          python-version: "3.11"
-      - name: Install
-        run: pip install -r requirements.txt pyinstaller pytest
-      - name: Test
-        run: python -m pytest -q
-      - name: Build desktop app
-        run: >
-          pyinstaller --noconfirm --onefile --windowed --name LessonDeckAgent
-          --add-data "app/web;app/web"
-          --collect-data pptx --collect-data docx
-          --collect-submodules uvicorn
-          --collect-all webview --collect-all clr_loader --hidden-import clr
-          --paths .
-          packaging/launcher.py
-      - name: Smoke test (server + desktop components load)
+          dotnet-version: "8.0.x"
+      - name: Test (core, with a fake model; no network)
+        run: dotnet run --project tests/LessonDeck.Tests -c Release
+      - name: Publish one self-contained exe
+        run: dotnet publish src/LessonDeck.App -c Release -r win-x64 -o dist
+      - name: Smoke test (open the real window, wait until the UI is ready)
         timeout-minutes: 4
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath dist\LessonDeckAgent.exe -ArgumentList '--smoke' -PassThru
-          $done = $p.WaitForExit(120000)
+          Get-Item dist\LessonDeckAgent.exe | Select-Object Name, Length
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath dist\LessonDeckAgent.exe -ArgumentList '--smoke' -WorkingDirectory $PWD -PassThru
+          $done = $p.WaitForExit(150000)
+          Write-Host "exited: $done after $($sw.Elapsed.TotalSeconds) s"
           Get-Content smoke.log -ErrorAction SilentlyContinue
           Get-Content "$env:APPDATA\LessonDeckAgent\app.log" -ErrorAction SilentlyContinue
           if (-not $done) { Write-Host "TIMEOUT"; Stop-Process -Id $p.Id -Force; exit 1 }
           if (-not (Select-String -Path smoke.log -Pattern '^OK$' -Quiet)) { exit 1 }
+      - name: Scheduled-run entry point works headless
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\LessonDeckAgent.exe -ArgumentList '--run-task','nightly' -PassThru
+          if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; exit 1 }
+          Get-ChildItem "$env:USERPROFILE\Documents\LessonDeckAgent\.agent\runs" | Select-Object -First 1 | Get-Content
       - uses: actions/upload-artifact@v4
         with:
           name: LessonDeckAgent-windows

@@ -1,8 +1,7 @@
-__pycache__/
-*.pyc
-.venv/
-build/
+bin/
+obj/
 dist/
-workspace/
+*.user
+.vs/
+smoke.log
 *.log
-.pytest_cache/
