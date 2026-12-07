@@ -98,17 +98,32 @@ class NativeApi:
 
 
 def smoke() -> int:
-    """Packaging self-check for CI: the server starts and the desktop components load. Writes smoke.log."""
+    """Packaging self-check for CI: the server starts and the desktop components load.
+
+    Progress is appended to smoke.log after each stage, so a hang shows where it stopped.
+    """
     out = Path("smoke.log")
+
+    def step(msg: str) -> None:
+        with out.open("a", encoding="utf-8") as f:
+            f.write(msg + "\n")
+
+    out.write_text("", encoding="utf-8")
     try:
+        step("start")
         url = start_server()
+        step(f"server ok {url}")
         import webview  # noqa: F401
+        step("webview imported")
         if sys.platform.startswith("win"):
-            from webview.platforms import edgechromium  # noqa: F401  loads pythonnet and the WebView2 assemblies
-        out.write_text(f"OK {url}\n", encoding="utf-8")
+            import clr  # noqa: F401
+            step("pythonnet (clr) loaded")
+            from webview.platforms import edgechromium  # noqa: F401  loads the WebView2 assemblies
+            step("edgechromium loaded")
+        step("OK")
         return 0
-    except Exception as e:  # noqa: BLE001
-        out.write_text(f"FAIL {type(e).__name__}: {e}\n", encoding="utf-8")
+    except BaseException as e:  # noqa: BLE001
+        step(f"FAIL {type(e).__name__}: {e}")
         return 1
 
 

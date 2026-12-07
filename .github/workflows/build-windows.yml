@@ -27,12 +27,15 @@ jobs:
           --collect-all webview --collect-all clr_loader --hidden-import clr
           packaging/launcher.py
       - name: Smoke test (server + desktop components load)
-        timeout-minutes: 3
+        timeout-minutes: 4
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath dist\LessonDeckAgent.exe -ArgumentList '--smoke' -Wait -PassThru
-          Get-Content smoke.log
-          if ($p.ExitCode -ne 0) { exit 1 }
+          $p = Start-Process -FilePath dist\LessonDeckAgent.exe -ArgumentList '--smoke' -PassThru
+          $done = $p.WaitForExit(120000)
+          Get-Content smoke.log -ErrorAction SilentlyContinue
+          Get-Content "$env:APPDATA\LessonDeckAgent\app.log" -ErrorAction SilentlyContinue
+          if (-not $done) { Write-Host "TIMEOUT"; Stop-Process -Id $p.Id -Force; exit 1 }
+          if (-not (Select-String -Path smoke.log -Pattern '^OK$' -Quiet)) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: LessonDeckAgent-windows
