@@ -1,6 +1,6 @@
 # Roadmap
 
-## v0.3 — fixed folder, scheduled tasks, skills
+## v0.3 — fixed folder, scheduled tasks, skills (done)
 - Fixed lesson folder with Inbox / Templates / Plan / Done / Review (see scheduled-tasks.md)
 - Unattended mode + Windows Task Scheduler integration, run reports, budget guard
 - Skills framework: load SKILL.md-style workflows from a skills folder, with sandboxed tools

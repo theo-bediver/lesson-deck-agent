@@ -30,6 +30,24 @@ class Ctx:
     on_rendered: Callable[[list, list], None] | None = None
     on_info_needed: Callable[[list], None] | None = None
     on_new_item: Callable[[str, str], str] | None = None
+    engine: str = ""                      # name of the design skill to use instead of the built-in renderer
+    active_skill: str = ""
+
+    @property
+    def projects(self) -> Path:
+        return self.workspace / "projects"
+
+    def readable(self, path: str) -> Path:
+        """Files the agent may read: the lesson folder and the active skill's folder."""
+        from ..skills import skill_dir
+        p = Path(path)
+        p = (p if p.is_absolute() else self.workspace / p).resolve()
+        roots = [self.workspace.resolve()] + ([skill_dir(self.active_skill).resolve()] if self.active_skill else [])
+        if not any(str(p).startswith(str(r)) for r in roots):
+            raise ValueError("Only files in the lesson folder or the active skill can be read.")
+        if not p.exists():
+            raise FileNotFoundError(f"Not found: {path}")
+        return p
 
     @property
     def uploads(self) -> Path:
@@ -66,14 +84,15 @@ def schemas() -> list[dict]:
 
 # Tools allowed in each unattended phase (chat mode allows everything except the unattended-only tools)
 PHASE_TOOLS = {
-    "outline": {"list_files", "read_document", "inspect_template", "set_outline", "view_deck", "request_info", "remember",
-                "list_skills"},
+    "outline": {"list_files", "read_document", "inspect_template", "set_outline", "view_deck", "request_info", "remember"},
     "plan": {"list_files", "read_document", "create_inbox_item", "list_inbox"},
 }
 UNATTENDED_ONLY = {"request_info", "create_inbox_item", "list_inbox"}
 
 
 def allowed(name: str, ctx: Ctx) -> bool:
+    if name in SKILL_TOOLS and not (ctx.engine or ctx.active_skill or ctx.mode == "chat"):
+        return False
     if ctx.mode in PHASE_TOOLS:
         return name in PHASE_TOOLS[ctx.mode]
     if ctx.mode == "chat":
@@ -273,6 +292,118 @@ def t_remember(ctx: Ctx, text: str, category: str) -> dict:
 @tool("forget", "Delete a memory item (when the teacher says it is wrong or no longer applies).", {"id": {"type": "string"}}, ["id"])
 def t_forget(ctx: Ctx, id: str) -> dict:  # noqa: A002 - matches the schema field name
     return {"ok": ctx.memory.remove(id)}
+
+
+# ---------------- skills (design engines such as PPT Master) ----------------
+SKILL_TOOLS = {"use_skill", "read_file", "list_dir", "write_file", "run_skill_script", "deliver_file"}
+
+
+@tool("list_skills", "List installed skills (workflows such as PPT Master) and whether they are ready to use.", {})
+def t_list_skills(ctx: Ctx) -> dict:
+    from ..skills import list_installed
+    return {"skills": [{"name": x["name"], "ready": x["ready"], "description": x["description"]} for x in list_installed()],
+            "engine": ctx.engine or "built-in"}
+
+
+@tool("use_skill", "Load a skill's instructions (SKILL.md) and make it the active skill. Follow them step by step afterwards.",
+      {"name": {"type": "string"}}, ["name"])
+def t_use_skill(ctx: Ctx, name: str) -> dict:
+    from ..skills import skill_dir, status
+    st = status(name)
+    if not st["installed"]:
+        return {"error": f"Skill {name} is not installed."}
+    if not st["ready"]:
+        return {"error": f"Skill {name} is installed but its Python environment is not ready. Ask the teacher to finish setup in Settings."}
+    d = skill_dir(name)
+    ctx.active_skill = name
+    ctx.projects.mkdir(parents=True, exist_ok=True)
+    text = (d / "SKILL.md").read_text(encoding="utf-8", errors="replace").replace("${SKILL_DIR}", d.as_posix())
+    return {"skill_dir": d.as_posix(), "projects_dir": ctx.projects.as_posix(),
+            "how_to": ("Read referenced files with read_file using absolute paths under skill_dir. "
+                       "Instead of shell commands, run the skill's Python scripts with run_skill_script(script='scripts/<name>.py', args=[...]); "
+                       "they run with the working directory projects_dir. Write files only under projects_dir with write_file. "
+                       "When a .pptx is exported, call deliver_file with its path. "
+                       "Blocking confirmation gates: in chat, ask the teacher; in an unattended generate phase, the confirmed outline counts as approval."),
+            "skill_md": text[:30000]}
+
+
+@tool("read_file", "Read a text file from the active skill or the lesson folder (chunked).",
+      {"path": {"type": "string"}, "offset": {"type": "integer"}}, ["path"])
+def t_read_file(ctx: Ctx, path: str, offset: int = 0) -> dict:
+    p = ctx.readable(path)
+    if p.is_dir():
+        return {"error": "That is a folder; use list_dir."}
+    text = p.read_text(encoding="utf-8", errors="replace")
+    chunk = text[int(offset or 0): int(offset or 0) + 12000]
+    res = {"path": p.as_posix(), "total_chars": len(text), "text": chunk}
+    if int(offset or 0) + 12000 < len(text):
+        res["more"] = f"call again with offset={int(offset or 0) + 12000}"
+    return res
+
+
+@tool("list_dir", "List a folder in the active skill or the lesson folder.", {"path": {"type": "string"}}, ["path"])
+def t_list_dir(ctx: Ctx, path: str) -> dict:
+    p = ctx.readable(path)
+    rows = [{"name": c.name + ("/" if c.is_dir() else ""), "kb": round(c.stat().st_size / 1024) if c.is_file() else None}
+            for c in sorted(p.iterdir())[:300]]
+    return {"path": p.as_posix(), "entries": rows}
+
+
+@tool("write_file", "Write a text file under the projects folder of the lesson folder (e.g. SVG pages, specs).",
+      {"path": {"type": "string", "description": "absolute, or relative to the projects folder"}, "content": {"type": "string"}},
+      ["path", "content"])
+def t_write_file(ctx: Ctx, path: str, content: str) -> dict:
+    root = ctx.projects.resolve()
+    p = Path(path)
+    p = (p if p.is_absolute() else root / p).resolve()
+    if not str(p).startswith(str(root)):
+        return {"error": f"Files can only be written under {root.as_posix()}"}
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content, encoding="utf-8")
+    return {"ok": True, "path": p.as_posix(), "chars": len(content)}
+
+
+@tool("run_skill_script", "Run one of the active skill's Python scripts (in its own environment, working directory = projects folder).",
+      {"script": {"type": "string", "description": "e.g. scripts/project_manager.py"},
+       "args": {"type": "array", "items": {"type": "string"}},
+       "timeout": {"type": "integer", "description": "seconds, default 300, max 900"}}, ["script"])
+def t_run_skill_script(ctx: Ctx, script: str, args: list | None = None, timeout: int = 300) -> dict:
+    from ..skills import run_script, skill_dir
+    if not ctx.active_skill:
+        return {"error": "Call use_skill first."}
+    d = skill_dir(ctx.active_skill).as_posix()
+    script = script.replace("${SKILL_DIR}/", "").replace(d + "/", "")
+    if script.startswith("skills/" + ctx.active_skill + "/"):
+        script = script[len("skills/" + ctx.active_skill + "/"):]
+    return run_script(ctx.active_skill, script, list(args or []), ctx.projects, int(timeout or 300))
+
+
+@tool("deliver_file", "Hand a finished .pptx (made with a skill) to the teacher: copies it to the finished-lessons folder and writes the flow card.",
+      {"path": {"type": "string"}, "title": {"type": "string", "description": "lesson title for the folder name"}}, ["path"])
+def t_deliver_file(ctx: Ctx, path: str, title: str = "") -> dict:
+    import shutil
+    src = ctx.readable(path)
+    if src.suffix.lower() != ".pptx":
+        return {"error": "Only .pptx files can be delivered."}
+    meta = ctx.session.deck.get("meta", {})
+    lang = norm(meta.get("language") or ctx.ui_lang)
+    name = _safe(title or meta.get("title") or src.stem)
+    folder = (ctx.done_dir or ctx.workspace / "output") / name
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / f"{name}.pptx"
+    shutil.copy2(src, dest)
+    files = [dest]
+    if ctx.session.deck.get("slides"):
+        card = folder / t("card_file", lang)
+        render_card(ctx.session.deck, card, lang)
+        files.append(card)
+    rel = [str(p.relative_to(ctx.workspace)).replace("\\", "/") for p in files]
+    ctx.session.outputs = rel
+    ctx.session.save()
+    if ctx.on_rendered:
+        ctx.on_rendered(rel, [])
+    ctx.emit({"type": "files", "files": rel})
+    return {"files": rel}
 
 
 # ---------------- unattended runs ----------------

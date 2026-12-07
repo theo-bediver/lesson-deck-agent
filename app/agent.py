@@ -55,6 +55,12 @@ class Agent:
         else:
             summary = "(no draft yet)"
         content = build_system(self.memory.as_prompt(), ", ".join(files) or "(none)", summary, lang_name(self.lang))
+        if self.ctx.engine:
+            content += ("\n\n# Design engine\nThe teacher chose the design engine '" + self.ctx.engine + "'. Plan and confirm the outline "
+                        "as usual (set_outline). After confirmation, build the deck with the engine: call use_skill('" + self.ctx.engine +
+                        "') and follow its workflow, using the confirmed outline, teaching notes and the teacher's materials as the "
+                        "content source; deliver the exported .pptx with deliver_file. Fall back to write_slides/render_deck only if the "
+                        "skill fails, and say so.")
         if self.extra_system:
             content += "\n\n" + self.extra_system
         return {"role": "system", "content": content}
