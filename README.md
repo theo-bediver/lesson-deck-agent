@@ -55,7 +55,7 @@ Agent 循环（Agent.cs）  模型 ⇄ 工具，直到给出最终答复
 - **无人值守的定时备课**：通过 Windows 任务计划程序在软件关闭时也能运行：夜里只拟大纲，老师确认后再生成；信息不全的课进“待确认”并附上问题；每次运行有 token 预算（`Lessons/`）。
 - **技能框架（Skills）**：可以加载 SKILL.md 形式的外部工作流，例如把开源的 [PPT Master](https://github.com/hugohe3/ppt-master)（MIT）作为可选“精美模式”。技能只拿到受限工具：只能读技能和备课文件夹、只能写 `projects/` 下、只能运行技能自带的脚本，路径都做了越界检查（`Skills/SkillManager.cs`）。
 - **可测试性与 CI**：用离线假模型（`FakeLlm.cs`）跑完整的 Agent 流程，31 个测试覆盖 Agent 流程、渲染、HTTP 服务、定时任务和技能。每次推送 `main` 都会在 GitHub Actions 上测试、打包 exe，并真正启动 exe 做冒烟测试（打开窗口、等 WebView2 界面就绪），同时验证任务计划程序使用的无界面入口。
-- **迭代过程**：v0.1–v0.3 用 Python（FastAPI 本地服务 + pywebview 窗口 + PyInstaller 打包），v0.4 为了启动速度和单文件分发改用 C# / .NET 8 重写。Python 版本保留在 git 历史中（提交 `17f5309`）。
+- **迭代过程**：v0.1–v0.3 用 Python（FastAPI 本地服务 + pywebview 窗口 + PyInstaller 打包），v0.4 为了启动速度和单文件分发改用 C# / .NET 8 重写。Python 版本保留在 git 历史中（提交 `4b47d60`）。
 
 ### 当前局限
 
@@ -106,7 +106,7 @@ Written in C# / .NET 8 and shipped as one self-contained exe. It uses DeepSeek b
 - Unattended scheduled runs via Windows Task Scheduler, with token budgets and a review queue.
 - A sandboxed skills framework (SKILL.md workflows), used to plug in [PPT Master](https://github.com/hugohe3/ppt-master) (MIT) as an optional design engine.
 - 31 tests against an offline fake model; CI builds the exe and smoke-tests the real window and the headless entry point on every push.
-- v0.1–v0.3 were Python; v0.4 is a rewrite in C# for fast start-up and single-file distribution (Python version kept in history, commit `17f5309`).
+- v0.1–v0.3 were Python; v0.4 is a rewrite in C# for fast start-up and single-file distribution (Python version kept in history, commit `4b47d60`).
 
 **Limitations**: basic layouts (cannot yet reuse the teacher's own designed slides), no rendered visual self-check, no image pipeline, Windows-only shell, and no evaluation set yet.
 
