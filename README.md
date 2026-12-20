@@ -1,130 +1,113 @@
-# Lesson Deck Agent · 备课助手
+# 备课助手 · Lesson Deck Agent
 
-[English](#english) | [中文](#中文)
+[![Build Windows exe](https://github.com/theo-bediver/lesson-deck-agent/actions/workflows/build-windows.yml/badge.svg)](https://github.com/theo-bediver/lesson-deck-agent/actions/workflows/build-windows.yml)
 
-## English
-
-A desktop agent that helps school teachers build lesson slides. It uses any OpenAI-compatible model API
-(DeepSeek by default, which is directly reachable from mainland China), follows the teacher's course requirements
-and **their own PPT template**, and produces a **deck with speaker notes** plus a **one-page lesson flow card**.
-It **remembers each teacher's habits**, so it gets better the more it is used.
-
-It is a native Windows app written in **C# / .NET 8** (WPF window + Edge WebView2 for the UI), shipped as one
-self-contained `LessonDeckAgent.exe`: no Python or .NET install needed. It shows a start-up screen at once and is
-ready in a second or two. The interface is in Chinese or English. Files stay on the teacher's computer; only the
-conversation is sent to the model provider.
-
-### Why a specialised agent
-
-Asking a general model to "make slides" fails in predictable ways with weaker models: overflowing text,
-no storyline, forgotten preferences. This project moves the hard parts out of the model:
-
-| Step | Owner | Why |
-|---|---|---|
-| Understanding the brief, organising content, writing explanations and transitions | Model | What language models are good at |
-| Layout, font size, alignment, no overflow | Code (`DeckRenderer.cs`, raw OpenXML) | Font sizes are computed; anything that cannot fit is reported back so the model splits the slide |
-| Word counts, item counts, quiz format | Code validation (`Spec.cs`) | Invalid content goes back to the model with concrete errors to fix |
-| Workflow (outline → teacher confirms → write in batches → render → self-check) | System prompt + tool design | Big task split into steps a weaker model can handle |
-| Remembering the teacher | Memory (`Memory.cs`) | Durable preferences are extracted after each turn and injected next time; the teacher can view and delete them |
-
-### Architecture
-
-```
-LessonDeckAgent.exe (src/LessonDeck.App)  WPF window: start-up screen → Edge WebView2 showing the UI
-     │  UI: src/LessonDeck.Core/Web/index.html (zh / en), live progress over server-sent events
-Local HTTP server (Server/HttpServer.cs + Api.cs, 127.0.0.1 only, rejects other origins)
-     │
-Agent loop (Agent.cs)  ── model ⇄ tools until a final answer (same idea as Claude Code)
-     │            │
-  LlmClient     Tools (Tools/ToolBox.cs)
- (OpenAI-        ├─ list_files / read_document   course requirements, textbook pages (txt/md/docx/pdf/pptx)
-  compatible;    ├─ inspect_template              the teacher's template (layouts, colours, fonts)
-  keeps DeepSeek ├─ set_outline / write_slides    outline → content in validated batches
-  reasoning_     ├─ view_deck / delete_slides
-  content)       ├─ render_deck                   PPT + flow card + layout check (Render/, no Office needed)
-                 ├─ remember / forget             memory
-                 └─ skills, inbox and scheduling tools (Skills/, Lessons/)
-```
-
-The core library (`src/LessonDeck.Core`) has no package dependencies except the optional PDF reader (PdfPig), so it builds
-and tests on any OS. The desktop shell is the only Windows-specific part.
-
-Slide types: cover, section, bullets, two-column comparison, class question, process steps, quiz, summary.
-Every slide except the cover carries teaching fields (minutes, key point, student activity, transition) that go
-into the speaker notes and the flow card. Model-facing prompts and tool messages are in English; the agent replies
-in the teacher's language, and slide labels follow the lesson language.
-
-### For teachers (Windows)
-
-1. Download `LessonDeckAgent.exe` from the latest successful run under **Actions → Build Windows exe → Artifacts**.
-2. Double-click it. A “备课助手 · Lesson Deck Agent” window opens with a start-up screen. Windows 11 has the WebView2
-   component built in; on an old Windows 10 without it, the window offers a download link and a browser fallback.
-3. On first run only, Settings opens: paste a DeepSeek API key (platform.deepseek.com → API Keys) and test the connection.
-   The provider is then used until you change it; you won't be asked again.
-4. Describe the lesson, drag in requirements/templates. You get an outline first, then the files in the `Done` folder of `Documents\LessonDeckAgent`.
-
-Model: `deepseek-v4-pro` by default (`deepseek-flash` is cheaper). Qwen or any OpenAI-compatible endpoint also works.
-
-### Scheduled preparation (v0.3)
-
-The lesson folder has a fixed layout: `Inbox`, `Templates`, `Plan`, `Done`, `Review` (Chinese names in the Chinese UI).
-Put each lesson's materials in a sub-folder of `Inbox`. At the scheduled time (Windows Task Scheduler, even when the app
-is closed) the agent drafts an **outline only**; the teacher confirms it in the app (build now, or build tonight),
-then the deck, flow card and a report land in `Done`. Lessons missing essential information go to `Review` with questions.
-A weekly task can read the `Plan` folder and create next week's lessons. Every run has a token budget. See
-[docs/scheduled-tasks.md](docs/scheduled-tasks.md).
-
-### Design engine: PPT Master (optional)
-
-[PPT Master](https://github.com/hugohe3/ppt-master) (MIT, by Hugo He) can be installed from Settings as the "Design" engine.
-It is downloaded at first use (not bundled) together with its own Python environment, which needs Python 3.10+ on the
-computer. The agent loads its SKILL.md and works through narrow tools: read files in the skill and the lesson folder,
-write only under `projects/`, and run only the skill's own scripts. The built-in "Fast" engine stays the default because
-it is reliable with cheaper models; PPT Master's author notes that cheaper models leave more to do.
-
-### Development
-
-```bash
-dotnet run --project tests/LessonDeck.Tests            # all tests: agent flow with a fake model, renderer, server, scheduling, skills
-dotnet run --project tests/LessonDeck.Tests -- serve   # UI on http://127.0.0.1:8795 with the offline fake model
-dotnet publish src/LessonDeck.App -c Release -r win-x64 -o dist   # Windows: one self-contained exe
-```
-
-Every push to `main` builds the exe in GitHub Actions, runs the tests, then starts the real exe with `--smoke`: it opens
-the window, loads the UI in WebView2 and waits until the page reports ready. It also checks the headless
-`--run-task` entry point used by Windows Task Scheduler. The earlier Python version is in the git history (v0.3.0, commit 17f5309).
-
-### Roadmap
-
-- [x] v0.1: template-aware PPT, speaker notes, flow card, memory, local UI
-- [x] v0.2: desktop window, native file/folder pickers, settings prompt only on first run, Chinese/English UI
-- [x] v0.3: fixed lesson folder, scheduled preparation (outline first, build after the teacher confirms), skills framework, PPT Master design engine
-- [x] v0.4: rewritten in C# / .NET 8 (fast native start, one exe), warm new interface, DeepSeek thinking-mode support
-- [ ] v0.5: interactive components (drag-to-classify, process simulation, quiz, 3D) as offline HTML linked from the deck; slide preview; visual self-check
-- [ ] v0.6: learn from the teacher's edits; after-class feedback; question bank
-- [ ] An evaluation set from real teacher feedback to compare models
-
-### Privacy
-
-API key, memory, sessions and the log (`app.log`) are stored in `%APPDATA%\LessonDeckAgent`;
-uploads and generated decks are in the lesson folder. The local server only listens on 127.0.0.1.
+[中文](#中文) | [English](#english)
 
 ## 中文
 
-给中小学老师用的备课 Agent 桌面软件。用国内能直接访问的大模型 API（默认 DeepSeek，也可以换成通义千问或任何 OpenAI 兼容接口），
-按老师的课程要求和**自己的 PPT 模板**，生成**带讲课备注的 PPT** 和**一页纸讲课流程卡**，并且会**记住老师的习惯**。界面支持中文和英文。
+一个帮初中生物老师做课件的桌面 Agent。老师说清楚要上什么课、拖进课程要求和自己的 PPT 模板，它先出大纲，老师确认后生成**带讲课备注的 PPT** 和**一页纸讲课流程卡**，并且会**记住这位老师的习惯**，越用越顺手。
 
-**v0.4**：改用 C# / .NET 8 重写，原生 Windows 程序，单个 exe，双击立即出现启动画面，一两秒可用；界面换成温暖的教育风格；支持 DeepSeek 思考模式下的工具调用。
+C# / .NET 8 编写，单个 Windows exe，不需要安装 Python 或 .NET。模型用国内能直接访问的 DeepSeek（也支持通义千问或任何 OpenAI 兼容接口）。
 
-**v0.3**：固定备课文件夹（待备课 / 模板 / 教学计划 / 已完成 / 待确认）；定时备课（Windows 任务计划，软件关着也能运行）：夜里只拟大纲，老师确认后再生成课件；每周可按教学计划自动建课；可选“精美模式”（PPT Master，首次使用时下载安装，需要本机 Python 3.10+）。
+> 项目状态：v0.4，个人项目，仍在迭代。目前只有一位真实用户（一位初中生物老师）在试用，下面的“当前局限”一节如实列出了还没做好的地方。
 
-**使用方法（Windows）**
-1. 在仓库的 **Actions → Build Windows exe → Artifacts** 里下载最新的 `LessonDeckAgent.exe`。
-2. 双击打开“备课助手”窗口。Windows 11 自带 WebView2 组件；老的 Windows 10 如果缺少，窗口里会给出下载链接，也可以先用浏览器打开。
-3. 只有第一次会弹出设置：填 DeepSeek 的 API Key，点“测试连接”。之后一直使用这个设置，不再提醒，除非你自己去改。
-4. 说要做什么课，把课程要求、模板拖进来。先出大纲，确认后生成文件，保存在“文档\LessonDeckAgent\已完成”。
+### 背景与问题
 
-**设计思路**：把容易出错的部分交给程序。排版和字号由代码计算，保证不溢出；每页的字数、条数由程序校验，不合格就退回给模型修改；
-大任务拆成“大纲 → 确认 → 分批写 → 生成 → 自检”的小步骤；每轮结束自动整理老师的稳定偏好，下次直接用上。
+这个项目源于身边一位初中生物老师的真实需求：每周要为好几节课做 PPT，费时间，而且她有自己的版式风格。她用不了海外的 AI 产品，也不会写提示词。
 
-隐私：API Key、记忆、会话和日志都保存在本机 `%APPDATA%\LessonDeckAgent`，本地服务只监听 127.0.0.1。
+直接让大模型“做个 PPT”会稳定地出几类问题，尤其是便宜的国产模型：文字溢出版面、没有教学主线、每次都忘了老师上次说过的偏好。所以这个项目的核心思路是：**把容易出错的部分从模型手里拿走，交给代码**。
+
+| 环节 | 谁负责 | 原因 |
+|---|---|---|
+| 理解需求、组织内容、写讲解和过渡语 | 模型 | 这是语言模型擅长的 |
+| 版式、字号、对齐、不溢出 | 代码（`DeckRenderer.cs`，直接写 OpenXML） | 字号按文本框尺寸计算，放不下就把错误退回给模型拆页 |
+| 每页字数、条目数、测验格式 | 代码校验（`Spec.cs`） | 不合格的内容带着具体错误信息退回模型修改 |
+| 流程：大纲 → 老师确认 → 分批写 → 生成 → 自检 | 系统提示词 + 工具设计 | 把大任务拆成弱模型也能做好的小步 |
+| 记住老师 | 记忆模块（`Memory.cs`） | 每轮对话后提炼稳定偏好，下次注入；老师可以查看和删除 |
+
+### 架构
+
+```
+LessonDeckAgent.exe (src/LessonDeck.App)   WPF 窗口 → Edge WebView2 显示界面
+     │  界面：src/LessonDeck.Core/Web/index.html（中/英），进度用 SSE 实时推送
+本地 HTTP 服务（Server/HttpServer.cs + Api.cs，只监听 127.0.0.1，校验 Origin）
+     │
+Agent 循环（Agent.cs）  模型 ⇄ 工具，直到给出最终答复
+     │            │
+  LlmClient     工具（Tools/ToolBox.cs）
+ （OpenAI 兼容， ├─ list_files / read_document   读课程要求、教材（txt/md/docx/pdf/pptx）
+  回传 DeepSeek  ├─ inspect_template             分析老师的模板（版式、配色、字体）
+  reasoning_     ├─ set_outline / write_slides   先大纲，再分批写内容（逐批校验）
+  content）      ├─ view_deck / delete_slides
+                 ├─ render_deck                  生成 PPT + 流程卡 + 版面检查（不依赖 Office）
+                 ├─ remember / forget            记忆
+                 └─ 技能、收件箱、定时任务相关工具（Skills/、Lessons/）
+```
+
+### 技术亮点
+
+- **手写 Agent 循环与工具调用**：不依赖 LangChain 等框架，自己实现“模型 → 工具 → 结果回填”的循环，带最大步数和 token 预算保护；预算耗尽时会移除未应答的 tool_call，避免下一次请求格式错误（`Agent.cs`）。
+- **兼容 DeepSeek 思考模式下的工具调用**：DeepSeek 思考模式返回的 `reasoning_content` 在多轮工具调用中必须回传，否则接口报错，`Llm.cs` 专门处理了这一点。
+- **“代码兜底”的内容校验**：为 8 种页面类型定义字段与长度上限（中文字符按 1、拉丁字符按 0.55 计宽），校验失败时把具体错误返回给模型自我修正，而不是寄希望于模型一次写对（`Spec.cs`）。
+- **零依赖生成 PPTX**：自己实现了 OPC（.pptx/.docx 背后的 zip + XML 格式）读写，直接套用老师的模板版式并按文本框尺寸计算字号，不需要 Office 或 OpenXML SDK（`Render/OpcPackage.cs`、`DeckRenderer.cs`）。核心库除可选的 PDF 解析（PdfPig）外没有任何 NuGet 依赖，可在 Linux 上构建和测试。
+- **长期记忆**：每轮结束后用一次额外的模型调用提炼老师“稳定、明确说过的”偏好，合并去重后注入下一次的系统提示词，界面上可以查看和删除（`Memory.cs`）。
+- **无人值守的定时备课**：通过 Windows 任务计划程序在软件关闭时也能运行：夜里只拟大纲，老师确认后再生成；信息不全的课进“待确认”并附上问题；每次运行有 token 预算（`Lessons/`）。
+- **技能框架（Skills）**：可以加载 SKILL.md 形式的外部工作流，例如把开源的 [PPT Master](https://github.com/hugohe3/ppt-master)（MIT）作为可选“精美模式”。技能只拿到受限工具：只能读技能和备课文件夹、只能写 `projects/` 下、只能运行技能自带的脚本，路径都做了越界检查（`Skills/SkillManager.cs`）。
+- **可测试性与 CI**：用离线假模型（`FakeLlm.cs`）跑完整的 Agent 流程，31 个测试覆盖 Agent 流程、渲染、HTTP 服务、定时任务和技能。每次推送 `main` 都会在 GitHub Actions 上测试、打包 exe，并真正启动 exe 做冒烟测试（打开窗口、等 WebView2 界面就绪），同时验证任务计划程序使用的无界面入口。
+- **迭代过程**：v0.1–v0.3 用 Python（FastAPI 本地服务 + pywebview 窗口 + PyInstaller 打包），v0.4 为了启动速度和单文件分发改用 C# / .NET 8 重写。Python 版本保留在 git 历史中（提交 `17f5309`）。
+
+### 当前局限
+
+- **版式偏基础**：内置引擎能保证“不溢出、结构清楚”，但离老师自己精心设计的课件还有差距；目前还不能复用老师模板里已经设计好的具体页面。
+- **没有视觉自检**：版面检查基于文本尺寸估算，还不能把幻灯片渲染成图片让多模态模型检查（默认的 DeepSeek 没有视觉能力）。
+- **没有图片管线**：不会自动找图或生成图，生物课需要的真实照片还得老师自己提供。
+- **只在 Windows 上运行**：桌面外壳依赖 WPF 和 WebView2；核心库是跨平台的。
+- **缺少评估**：目前只有一位老师的试用反馈，还没有一个可以对比不同模型、不同提示词效果的评测集。
+
+### 路线图
+
+- [x] v0.1：套用模板生成 PPT、讲课备注、流程卡、记忆、本地界面
+- [x] v0.2：桌面窗口、系统文件选择框、中英文界面
+- [x] v0.3：固定备课文件夹、定时备课、技能框架、PPT Master 精美模式
+- [x] v0.4：C# / .NET 8 重写（秒开、单 exe），新界面，支持 DeepSeek 思考模式
+- [ ] v0.5：复用老师模板里的原型页（克隆页面再替换文字和图片）；幻灯片预览；渲染成图片后用视觉模型自检
+- [ ] v0.6：互动组件（拖拽分类、过程模拟、小测）以离线 HTML 形式链接进课件
+- [ ] v0.7：从老师对课件的修改中学习；课后反馈；题库
+- [ ] 基于真实老师反馈的评测集，用来比较模型和提示词
+
+### 运行与开发
+
+```bash
+dotnet run --project tests/LessonDeck.Tests            # 运行全部测试（离线假模型，不联网）
+dotnet run --project tests/LessonDeck.Tests -- serve   # 用假模型在 http://127.0.0.1:8795 打开界面
+dotnet publish src/LessonDeck.App -c Release -r win-x64 -o dist   # Windows：打包成单个 exe
+```
+
+**老师使用（Windows）**：在 Actions → Build Windows exe → Artifacts 下载 `LessonDeckAgent.exe`，双击打开；第一次会弹出设置，填 DeepSeek 的 API Key 并测试连接。之后说要上什么课、把材料拖进来即可，生成的文件在“文档\LessonDeckAgent\已完成”。定时备课的文件夹约定见 [docs/scheduled-tasks.md](docs/scheduled-tasks.md)。
+
+**隐私**：API Key、记忆、会话和日志只保存在本机 `%APPDATA%\LessonDeckAgent`；本地服务只监听 127.0.0.1；只有对话内容会发送给模型服务商。
+
+## English
+
+A Windows desktop agent that helps a junior-high biology teacher build lesson slides. The teacher describes the lesson and drops in the course requirements and their own PPT template; the agent proposes an outline, and after the teacher confirms it, produces a **deck with speaker notes** and a **one-page lesson flow card**. It **remembers each teacher's preferences** across sessions.
+
+Written in C# / .NET 8 and shipped as one self-contained exe. It uses DeepSeek by default (reachable from mainland China) or any OpenAI-compatible API.
+
+> Status: v0.4, a personal project with one real user so far. See *Limitations* below.
+
+**Core idea: move what weak models get wrong out of the model and into code.** The model writes content; code computes layout and font sizes (raw OpenXML, no Office needed), validates every field's length and count against a schema, and sends concrete errors back to the model to fix. The task is split into outline → confirm → write in batches → render → self-check.
+
+**Highlights**
+- Hand-written agent loop (no framework) with step and token budgets; handles DeepSeek thinking-mode `reasoning_content` across tool calls.
+- Schema validation with CJK-aware width units, and self-correction through tool errors.
+- Dependency-free PPTX generation: a small Open Packaging Conventions reader/writer that reuses the teacher's template layouts and fits text to placeholder size.
+- Long-term memory extracted after each turn, visible and deletable by the teacher.
+- Unattended scheduled runs via Windows Task Scheduler, with token budgets and a review queue.
+- A sandboxed skills framework (SKILL.md workflows), used to plug in [PPT Master](https://github.com/hugohe3/ppt-master) (MIT) as an optional design engine.
+- 31 tests against an offline fake model; CI builds the exe and smoke-tests the real window and the headless entry point on every push.
+- v0.1–v0.3 were Python; v0.4 is a rewrite in C# for fast start-up and single-file distribution (Python version kept in history, commit `17f5309`).
+
+**Limitations**: basic layouts (cannot yet reuse the teacher's own designed slides), no rendered visual self-check, no image pipeline, Windows-only shell, and no evaluation set yet.
+
+**Roadmap**: prototype-slide reuse from the teacher's decks, slide preview and visual self-check (v0.5); interactive offline HTML components (v0.6); learning from the teacher's edits and after-class feedback (v0.7); an evaluation set built from real feedback.
