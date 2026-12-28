@@ -8,6 +8,7 @@
 - v0.4: rewritten in C# / .NET 8 (one self-contained exe, fast start), new interface, DeepSeek thinking-mode tool calls
 
 ## v0.5 — look like the teacher's own slides
+- MCP client: tools from external MCP servers (mcp.json) usable in chat — first step done (connect, list, call)
 - Reuse the teacher's own designed slides: clone prototype slides from her decks and replace text and images
 - Slide preview inside the app
 - Visual self-check: render slides to images (PowerPoint COM when installed) and review overflow / blank slides

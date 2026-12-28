@@ -18,6 +18,7 @@ public class Ctx
     public Func<string, string, string>? OnNewItem { get; set; }
     public string Engine { get; init; } = "";  // design skill to use instead of the built-in renderer
     public string ActiveSkill { get; set; } = "";
+    public global::LessonDeck.Mcp.McpHub? Mcp { get; init; }      // tools from configured MCP servers (chat mode only)
 
     public string Uploads => Path.Combine(Workspace, "uploads");
     public string Projects => Path.Combine(Workspace, "projects");

@@ -58,12 +58,24 @@ public static class ToolBox
         return name is not ("create_inbox_item" or "list_inbox"); // generate phase
     }
 
-    public static JsonArray SchemasFor(Ctx ctx) => J.Arr(Registry.Where(kv => Allowed(kv.Key, ctx)).Select(kv => (JsonNode?)kv.Value.Schema.DeepClone()));
+    public static JsonArray SchemasFor(Ctx ctx)
+    {
+        var all = J.Arr(Registry.Where(kv => Allowed(kv.Key, ctx)).Select(kv => (JsonNode?)kv.Value.Schema.DeepClone()));
+        // MCP tools from configured servers: only in chat, where the teacher sees each call (never in unattended runs)
+        if (ctx.Mode == "chat" && ctx.Mcp != null)
+            foreach (var schema in ctx.Mcp.Schemas()) all.Add(schema);
+        return all;
+    }
 
     public static IEnumerable<string> Names => Registry.Keys;
 
     public static JsonObject Dispatch(string name, JsonObject args, Ctx ctx)
     {
+        if (name.StartsWith(global::LessonDeck.Mcp.McpHub.Prefix) && !Registry.ContainsKey(name))
+        {
+            if (ctx.Mode != "chat" || ctx.Mcp == null) return Err($"{name} is not available in this phase ({ctx.Mode}).");
+            return ctx.Mcp.Call(name, args);
+        }
         if (!Registry.TryGetValue(name, out var t)) return Err($"There is no tool named {name}.");
         if (!Allowed(name, ctx)) return Err($"{name} is not available in this phase ({ctx.Mode}).");
         try { return t.Fn(ctx, args); }

@@ -42,7 +42,8 @@ Agent 循环（Agent.cs）  模型 ⇄ 工具，直到给出最终答复
   content）      ├─ view_deck / delete_slides
                  ├─ render_deck                  生成 PPT + 流程卡 + 版面检查（不依赖 Office）
                  ├─ remember / forget            记忆
-                 └─ 技能、收件箱、定时任务相关工具（Skills/、Lessons/）
+                 ├─ 技能、收件箱、定时任务相关工具（Skills/、Lessons/）
+                 └─ mcp__<server>__<tool>         外部 MCP server 的工具（Mcp/，只在对话中可用）
 ```
 
 ### 技术亮点
@@ -54,7 +55,8 @@ Agent 循环（Agent.cs）  模型 ⇄ 工具，直到给出最终答复
 - **长期记忆**：每轮结束后用一次额外的模型调用提炼老师“稳定、明确说过的”偏好，合并去重后注入下一次的系统提示词，界面上可以查看和删除（`Memory.cs`）。
 - **无人值守的定时备课**：通过 Windows 任务计划程序在软件关闭时也能运行：夜里只拟大纲，老师确认后再生成；信息不全的课进“待确认”并附上问题；每次运行有 token 预算（`Lessons/`）。
 - **技能框架（Skills）**：可以加载 SKILL.md 形式的外部工作流，例如把开源的 [PPT Master](https://github.com/hugohe3/ppt-master)（MIT）作为可选“精美模式”。技能只拿到受限工具：只能读技能和备课文件夹、只能写 `projects/` 下、只能运行技能自带的脚本，路径都做了越界检查（`Skills/SkillManager.cs`）。
-- **可测试性与 CI**：用离线假模型（`FakeLlm.cs`）跑完整的 Agent 流程，31 个测试覆盖 Agent 流程、渲染、HTTP 服务、定时任务和技能。每次推送 `main` 都会在 GitHub Actions 上测试、打包 exe，并真正启动 exe 做冒烟测试（打开窗口、等 WebView2 界面就绪），同时验证任务计划程序使用的无界面入口。
+- **可测试性与 CI**：用离线假模型（`FakeLlm.cs`）跑完整的 Agent 流程，36 个测试覆盖 Agent 流程、渲染、HTTP 服务、定时任务、技能和 MCP。每次推送 `main` 都会在 GitHub Actions 上测试、打包 exe，并真正启动 exe 做冒烟测试（打开窗口、等 WebView2 界面就绪），同时验证任务计划程序使用的无界面入口。
+- **手写 MCP client**：不用 SDK，自己实现 MCP 的 stdio 传输（JSON-RPC 2.0，一行一条消息）：`initialize` 握手、`tools/list` 分页、`tools/call`，后台线程按 id 匹配回复，同时处理 server 发来的通知和 `ping`。外部工具以 `mcp__<server>__<tool>` 的名字和内置工具放在一起，Agent 循环不用改；无人值守的定时任务里不开放外部工具（`Mcp/`）。
 - **迭代过程**：v0.1–v0.3 用 Python（FastAPI 本地服务 + pywebview 窗口 + PyInstaller 打包），v0.4 为了启动速度和单文件分发改用 C# / .NET 8 重写。Python 版本保留在 git 历史中（提交 `4b47d60`）。
 
 ### 当前局限
@@ -75,6 +77,26 @@ Agent 循环（Agent.cs）  模型 ⇄ 工具，直到给出最终答复
 - [ ] v0.6：互动组件（拖拽分类、过程模拟、小测）以离线 HTML 形式链接进课件
 - [ ] v0.7：从老师对课件的修改中学习；课后反馈；题库
 - [ ] 基于真实老师反馈的评测集，用来比较模型和提示词
+
+### 接入 MCP 工具
+
+在 `%APPDATA%\LessonDeckAgent\mcp.json` 里写上要用的 MCP server（格式和 Claude Desktop 一样），重启软件后，对话中的 Agent 就能调用这些工具：
+
+```json
+{
+  "mcpServers": {
+    "everything": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-everything"] }
+  }
+}
+```
+
+不打开界面也能单独检查一个 server（需要 .NET 8 SDK；上面的例子还需要 Node.js）：
+
+```bash
+dotnet run --project tools/McpProbe -- npx -y @modelcontextprotocol/server-everything                    # 连接并列出工具
+dotnet run --project tools/McpProbe -- npx -y @modelcontextprotocol/server-everything --call get-sum a=2 b=3   # 调用一个工具
+dotnet run --project tools/McpProbe -- --config                                                           # 检查 mcp.json 里的全部 server
+```
 
 ### 运行与开发
 
@@ -105,7 +127,8 @@ Written in C# / .NET 8 and shipped as one self-contained exe. It uses DeepSeek b
 - Long-term memory extracted after each turn, visible and deletable by the teacher.
 - Unattended scheduled runs via Windows Task Scheduler, with token budgets and a review queue.
 - A sandboxed skills framework (SKILL.md workflows), used to plug in [PPT Master](https://github.com/hugohe3/ppt-master) (MIT) as an optional design engine.
-- 31 tests against an offline fake model; CI builds the exe and smoke-tests the real window and the headless entry point on every push.
+- A hand-written MCP client (stdio JSON-RPC: initialize, paginated tools/list, tools/call, server notifications and pings). Tools from servers in `mcp.json` appear to the agent as `mcp__<server>__<tool>` in chat; unattended runs never get them. `tools/McpProbe` checks a server from the command line.
+- 36 tests against an offline fake model, including a fake MCP server run as a child process; CI builds the exe and smoke-tests the real window and the headless entry point on every push.
 - v0.1–v0.3 were Python; v0.4 is a rewrite in C# for fast start-up and single-file distribution (Python version kept in history, commit `4b47d60`).
 
 **Limitations**: basic layouts (cannot yet reuse the teacher's own designed slides), no rendered visual self-check, no image pipeline, Windows-only shell, and no evaluation set yet.

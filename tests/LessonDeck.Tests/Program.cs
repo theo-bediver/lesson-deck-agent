@@ -33,6 +33,7 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        if (args.FirstOrDefault() == "fake-mcp-server") return FakeMcpServer.Run(); // child process for McpTests
         if (args.FirstOrDefault() == "serve") // dev: run the UI on a fixed port with the offline fake model
         {
             var api = new Server.Api { LlmFactory = _ => new FakeTeacherLlm() };

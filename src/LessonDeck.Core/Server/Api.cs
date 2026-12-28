@@ -28,6 +28,8 @@ public sealed class Api
     Task? _runTask;
     public INativeHost? Native { get; set; }
     public Func<Settings, ILlm>? LlmFactory { get; set; }
+    /// <summary>MCP servers for chat (tests set this; the app uses mcp.json from the data folder).</summary>
+    public global::LessonDeck.Mcp.McpHub? McpHub { get; set; }
     public int Port { get; set; }
     public HttpServer? Server { get; private set; }
 
@@ -236,7 +238,7 @@ public sealed class Api
                 try { llm = MakeLlm(s); }
                 catch (LlmException e) { Emit(new JsonObject { ["type"] = "error", ["text"] = e.Message }); return; }
                 var lay = s.Layout();
-                var ctx = new Ctx { Workspace = lay.Root, Session = sess, Memory = mem, UiLang = s.UiLang(), DoneDir = lay.Done, Engine = ActiveEngine(s) };
+                var ctx = new Ctx { Workspace = lay.Root, Session = sess, Memory = mem, UiLang = s.UiLang(), DoneDir = lay.Done, Engine = ActiveEngine(s), Mcp = McpHub ?? global::LessonDeck.Mcp.McpHub.Shared };
                 var store = new TaskStore(lay);
                 var item = store.BySession(sess.Id);
                 if (item != null) // this chat belongs to an inbox lesson: finish it when the deck is rendered
