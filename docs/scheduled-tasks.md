@@ -5,15 +5,18 @@
 The teacher picks one folder once (Settings). Everything lives there, so both the teacher and scheduled runs know where to look.
 
 ```
-LessonDeckAgent/                 ← fixed root, e.g. D:\备课助手
-├─ Inbox/  (待备课)               ← one sub-folder or one file per lesson to prepare
+LessonDeckAgent/                 ← fixed root, e.g. D:\LessonDeckAgent
+├─ Inbox/                        ← one sub-folder or one file per lesson to prepare
 │   └─ 2026-12-15 Viruses/       ← requirements.docx, textbook pages, images, optional task.md
-├─ Templates/ (模板)              ← default.pptx = the teacher's usual template
-├─ Plan/ (教学计划)                ← optional weekly plan / timetable (xlsx, docx, md)
-├─ Done/ (已完成)                 ← one folder per finished lesson: PPT, flow card, report.md
-├─ Review/ (待确认)               ← lessons that could not be finished, with the questions to answer
+├─ Templates/                    ← default.pptx = the teacher's usual template
+├─ Plan/                         ← optional weekly plan / timetable (xlsx, docx, md)
+├─ Done/                         ← one folder per finished lesson: PPT, flow card, report.md
+├─ Review/                       ← lessons that could not be finished, with the questions to answer
 └─ .agent/                       ← run logs, task state (hidden)
 ```
+
+With the Chinese interface these folders get Chinese names; the mapping is `Layout.Names` in
+`src/LessonDeck.Core/Lessons/Workspace.cs`.
 
 `task.md` (optional, plain language) can set the subject, grade, duration, language, template or
 "interactive: yes". Anything missing falls back to the teacher's memory.
