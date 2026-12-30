@@ -4,14 +4,14 @@ namespace LessonDeck.Lessons;
 
 /// <summary>
 /// The fixed lesson folder:
-///   待备课 | Inbox      one sub-folder (or single file) per lesson to prepare
-///   模板 | Templates    default.pptx = the teacher's usual template
-///   教学计划 | Plan       optional weekly plan / timetable
-///   已完成 | Done       one folder per finished lesson
-///   待确认 | Review     lessons waiting for the teacher (outline to confirm, questions to answer)
-///   uploads            files attached in chat
-///   .agent/            task state, run logs, lock
-/// Folder names are chosen in the UI language when the folder is first created, then kept.
+///   Inbox      one sub-folder (or single file) per lesson to prepare
+///   Templates  default.pptx = the teacher's usual template
+///   Plan       optional weekly plan / timetable
+///   Done       one folder per finished lesson
+///   Review     lessons waiting for the teacher (outline to confirm, questions to answer)
+///   uploads    files attached in chat
+///   .agent/    task state, run logs, lock
+/// Folder names (see Names for the Chinese ones) are chosen in the UI language when the folder is first created, then kept.
 /// </summary>
 public sealed record Layout(string Root, string Inbox, string Templates, string Plan, string Done, string Review, string Uploads, string Agent)
 {
